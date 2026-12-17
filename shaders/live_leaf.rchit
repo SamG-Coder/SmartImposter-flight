@@ -9,41 +9,57 @@ void main() {
     LiveTree t = live[gl_InstanceCustomIndexEXT];
     vec2 on;
     uint n = cardOf(t.columns, on, bary);
-    points = t.points;
+    points = t.shoots;
     vec3 normal, side, dir, colour;
     float size;
-    uint tile;
-    bool petal = false;
-    if (n < t.spray_leaves) {
+    uint tile, plant;
+    bool petal = false, bumpy = true;
+    if (uint64_t(t.compact) != 0ul) {
+        // a grove's leaf: all there is of it
+        uvec2 packed = t.compact.v[n];
+        normal = leafNormal(packed);
+        colour = leafColour(packed);
+        tile = leafTile(packed);
+        plant = leafPlant(packed);
+        size = t.kinds.v[plant].foliage.leaf_length * t.kinds.v[plant].leaf_scale;
+        side = normalize(cross(normal, abs(normal.y) < 0.9 ? vec3(0, 1, 0) : vec3(1, 0, 0)));
+        dir = cross(side, normal);
+        bumpy = false;
+        petal = (t.kinds.v[plant].foliage.flags & (TG_BLOOM | TG_OUTER_BLOOM | TG_OWN_ORGANS)) != 0u && tile > 1u;
+    } else if (n < t.spray_leaves) {
         uint slot = t.slots.v[n];
-        TgPlacedLeaf leaf = tgLeaf(t.foliage, t.sprays.v[slot >> 16], slot & 0x3FFFu);
-        leaf.size *= t.leaf_scale;
+        TgSpray s = sprayAt(t, slot, plant);
+        TgFoliage foliage = t.kinds.v[plant].foliage;
+        TgPlacedLeaf leaf = tgLeaf(foliage, s, leafOf(slot));
+        leaf.size *= t.kinds.v[plant].leaf_scale;
         // the surface of the folded card itself
         float e = 0.08;
-        vec3 here = tgCorner(t.foliage, leaf, on.x, on.y);
-        vec3 right = tgCorner(t.foliage, leaf, on.x + (on.x > 0.0 ? e : -e), on.y) - here;
-        vec3 ahead = tgCorner(t.foliage, leaf, on.x, on.y + e) - here;
+        vec3 here = tgCorner(foliage, leaf, on.x, on.y);
+        vec3 right = tgCorner(foliage, leaf, on.x + (on.x > 0.0 ? e : -e), on.y) - here;
+        vec3 ahead = tgCorner(foliage, leaf, on.x, on.y + e) - here;
         normal = normalize(cross(on.x > 0.0 ? right : -right, ahead));
         side = leaf.side;
         dir = leaf.direction;
         size = leaf.size;
         colour = leaf.colour;
         tile = leaf.tile;
-        petal = leaf.isOrgan || ((t.foliage.flags & (TG_BLOOM | TG_OUTER_BLOOM)) != 0u && tile > 1u);
+        petal = leaf.isOrgan || ((foliage.flags & (TG_BLOOM | TG_OUTER_BLOOM)) != 0u && tile > 1u);
     } else {
         TgLeaf leaf = t.leaves.v[n - t.spray_leaves];
+        plant = floatBitsToUint(leaf.pad0);
         normal = normalize(cross(leaf.side, leaf.direction));
         side = leaf.side;
         dir = leaf.direction;
-        size = leaf.size * t.leaf_scale;
+        size = leaf.size * t.kinds.v[plant].leaf_scale;
         colour = leaf.colour;
         tile = leaf.tile;
     }
-    vec3 uv = vec3(tgPlaceInPicture(tile, on.x, on.y), float(t.look));
+    LiveKind k = t.kinds.v[plant];
+    vec3 uv = vec3(tgPlaceInPicture(tile, on.x, on.y), float(k.look));
     float texels = float(textureSize(livePictures[LEAF], 0).x) * 0.5;
     float lod = clamp(log2(max(footprintAt(gl_HitTEXT) * texels / size, 1e-6)), 0.0, 8.0);
     vec3 albedo = natural(textureLod(livePictures[LEAF], uv, lod).rgb * colour, petal ? 0.8 : 0.5);
-    vec2 bump = textureLod(livePictures[LEAF_NORMAL], uv, lod).rg * 2.0 - 1.0;
+    vec2 bump = bumpy ? textureLod(livePictures[LEAF_NORMAL], uv, lod).rg * 2.0 - 1.0 : vec2(0.0);
 
     bool under = dot(normal, gl_ObjectRayDirectionEXT) > 0.0;
     vec3 shaded = normalize(normal + (side * bump.x + dir * bump.y) * (under ? -1.0 : 1.0));
@@ -58,6 +74,6 @@ void main() {
     pl.sunVis = 1.0;
     pl.shadowMask = 0xFFu;
     // Light comes through yellower than it went in. Needles are too thick for much of it.
-    bool needles = (t.foliage.flags & TG_NEEDLES) != 0u;
+    bool needles = (k.foliage.flags & TG_NEEDLES) != 0u;
     pl.trans = petal ? albedo * 0.7 : albedo * (needles ? vec3(0.28, 0.3, 0.18) : vec3(0.95, 1.0, 0.5));
 }

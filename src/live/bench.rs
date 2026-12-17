@@ -1,6 +1,8 @@
 //! `--live-bench`: how long it takes to grow and bake living trees, and a sheet of them to look at.
 
-use super::bake::{fill, pack, packed_size, BakeRecord, Baker, Detail, Tile, TreeRecord};
+use super::bake::{fill, BakeRecord, Baker, Tile};
+use super::merge::{Detail, Merge, TreeRecord};
+use super::treegen::Foliage;
 use super::geometry::{Builder, Job, Part};
 use super::pictures::Pictures;
 use super::treegen::{tree_species, Grower, Recipe};
@@ -51,19 +53,25 @@ pub fn run(gpu: &Gpu, sheet: Option<&str>) -> Result<()> {
         on_all_cores(
             count,
             || Grower::new().expect("no memory for a skeleton"),
-            |grower, i| -> Result<(TreeRecord, Vec<u8>)> {
+            |grower, i| -> Result<(TreeRecord, Vec<u8>, Foliage)> {
                 let number = i * 7 % species.len();
                 let mut recipe = Recipe::new(&species[number])?;
                 recipe.set(c"seed", (1 + i * 7919 % 99991) as f64)?;
                 let grown = grower.grow(&recipe)?;
-                let mut bytes = vec![0; packed_size(&grown, detail)];
-                Ok((pack(&grown, number as u32, detail, &mut bytes), bytes))
+                let mut merge = Merge::default();
+                merge.clear(detail);
+                merge.add(&grown, grown.bark, glam::Vec3::ZERO, number as u32, detail);
+                let mut bytes = vec![0; merge.sizes().0 + merge.sizes().1];
+                let (stay, pass) = bytes.split_at_mut(merge.sizes().0);
+                let record = merge.write(stay, pass);
+                Ok((record, bytes, grown.foliage))
             },
         )
         .into_iter()
         .collect::<Result<Vec<_>>>()
     };
     let grown = grow(TREES, Detail::FULL)?;
+    let foliages: Vec<Foliage> = grown.iter().map(|g| g.2).collect();
     let seconds = start.elapsed().as_secs_f64();
     let bytes: usize = grown.iter().map(|g| g.1.len()).sum();
     println!(
@@ -78,9 +86,9 @@ pub fn run(gpu: &Gpu, sheet: Option<&str>) -> Result<()> {
     let mut trees = Vec::new();
     let mut at = 0;
     let start = Instant::now();
-    for (record, bytes) in &grown {
+    for (record, bytes, _) in &grown {
         fill(&mut skeletons, at, bytes);
-        trees.push(record.at(skeletons.addr + at as u64));
+        trees.push(record.at(skeletons.addr + at as u64, 0));
         at = (at + bytes.len()).next_multiple_of(8);
     }
     println!("copied to the graphics card in {:.1} ms", start.elapsed().as_secs_f64() * 1000.0);
@@ -112,8 +120,8 @@ pub fn run(gpu: &Gpu, sheet: Option<&str>) -> Result<()> {
         let mut bakes = Vec::new();
         let mut tiles = Vec::new();
         let (mut x, mut y, mut row) = (0, 0, 0);
-        for (i, tree) in trees.iter().enumerate() {
-            let (bake, size) = BakeRecord::new(tree, i as u32, toward, height);
+        for (i, _) in trees.iter().enumerate() {
+            let (bake, size) = BakeRecord::new(&foliages[i], i as u32, toward, height);
             if x + size[0] > SIDE {
                 (x, y, row) = (0, y + row, 0);
             }
@@ -163,7 +171,7 @@ pub fn run(gpu: &Gpu, sheet: Option<&str>) -> Result<()> {
 }
 
 /// How long the card takes to build real 3D trees, and how much memory they need.
-fn geometry(gpu: &Gpu, grow: &dyn Fn(usize, Detail) -> Result<Vec<(TreeRecord, Vec<u8>)>>, pictures: &Pictures, queries: vk::QueryPool) -> Result<()> {
+fn geometry(gpu: &Gpu, grow: &dyn Fn(usize, Detail) -> Result<Vec<(TreeRecord, Vec<u8>, Foliage)>>, pictures: &Pictures, queries: vk::QueryPool) -> Result<()> {
     const COUNT: usize = 48;
     let d = &gpu.device;
     let mut builder = Builder::new(gpu, pictures.masks.map)?;
@@ -174,15 +182,15 @@ fn geometry(gpu: &Gpu, grow: &dyn Fn(usize, Detail) -> Result<Vec<(TreeRecord, V
         let info = vk::QueryPoolCreateInfo::default().query_type(vk::QueryType::ACCELERATION_STRUCTURE_COMPACTED_SIZE_KHR).query_count(COUNT as u32);
         d.create_query_pool(&info, None)?
     };
-    for (leaf_step, columns, thinnest) in [(1, 3, 0.0), (1, 2, 0.005), (2, 2, 0.01), (4, 2, 0.02), (8, 2, 0.04), (16, 2, 0.08)] {
-        let grown = grow(COUNT, Detail { leaf_step, columns, thinnest })?;
+    for (pixel, columns) in [(0.0, 3), (0.04, 2), (0.16, 2), (0.32, 2), (0.64, 2), (1.28, 2)] {
+        let grown = grow(COUNT, Detail { pixel, leaf_pixels: 1.5, columns, whole: true })?;
         let usage = vk::BufferUsageFlags::STORAGE_BUFFER | vk::BufferUsageFlags::ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_KHR;
         let mut skeletons = gpu.create_buffer(grown.iter().map(|g| g.1.len() as u64 + 8).sum(), usage, MemoryLocation::CpuToGpu, "bench skeletons")?;
         let mut trees = Vec::new();
         let mut at = 0;
-        for (record, bytes) in &grown {
+        for (record, bytes, _) in &grown {
             fill(&mut skeletons, at, bytes);
-            trees.push(record.at(skeletons.addr + at as u64));
+            trees.push(record.at(skeletons.addr + at as u64, 0));
             at = (at + bytes.len()).next_multiple_of(8);
         }
         let mut list = gpu.create_buffer(std::mem::size_of_val(&trees[..]) as u64, usage, MemoryLocation::CpuToGpu, "bench records")?;

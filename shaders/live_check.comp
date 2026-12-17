@@ -16,11 +16,12 @@ void main() {
     LiveTree t = ck.trees.v[ck.tree];
     uint n = gl_GlobalInvocationID.x;
     if (n >= t.spray_leaves) return;
-    points = t.points;
-    uint slot = t.slots.v[n];
-    TgPlacedLeaf leaf = tgLeaf(t.foliage, t.sprays.v[slot >> 16], slot & 0x3FFFu);
+    points = t.shoots;
+    uint slot = t.slots.v[n], plant;
+    TgSpray s = sprayAt(t, slot, plant);
+    TgPlacedLeaf leaf = tgLeaf(t.kinds.v[plant].foliage, s, leafOf(slot));
     for (uint c = 0u; c < 4u; c++) {
         float x = (c & 1u) != 0u ? 1.0 : -1.0, y = (c & 2u) != 0u ? 1.0 : 0.0;
-        ck.corners.v[n * 4u + c] = Corner(tgCorner(t.foliage, leaf, x, y), tgPlaceInPicture(leaf.tile, x, y), leaf.colour);
+        ck.corners.v[n * 4u + c] = Corner(tgCorner(t.kinds.v[plant].foliage, leaf, x, y), tgPlaceInPicture(leaf.tile, x, y), leaf.colour);
     }
 }

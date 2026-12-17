@@ -2,7 +2,7 @@
 //! as a card of its own. The processor hands over a skeleton and nothing else. A compute shader lays out the leaves
 //! just before the card builds its tree of boxes over them, and what it wrote is forgotten after that.
 
-use super::bake::TreeRecord;
+use super::merge::TreeRecord;
 use super::nv::RoundLimbs;
 use crate::accel::triangles_geometry;
 use crate::gpu::{Buffer, Gpu};
@@ -64,8 +64,8 @@ pub struct Builder {
     masks: vk::MicromapEXT,
 }
 
-/// A tree has at most so many leaves.
-const MOST_LEAVES: u32 = 1 << 18;
+/// A block has at most so many leaves.
+pub const MOST_LEAVES: u32 = 1 << 20;
 
 impl Builder {
     /// `masks`: where leaves end (masks.rs).

@@ -593,6 +593,8 @@ pub struct Profile {
     pub cpu_lod_parts: [f64; 3],
     pub rebuilds: u32,
     pub cpu_record: f64,
+    /// from the start of render to recording: deciding, waiting, taking in
+    pub cpu_before_record: f64,
     pub cpu_wait: f64,
     pub frames: u32,
     /// globe mode, CPU ms: terrain uploads, tree uploads, tree tile list, terrain select +
@@ -611,6 +613,7 @@ impl Default for Profile {
             cpu_lod_parts: [0.0; 3],
             rebuilds: 0,
             cpu_record: 0.0,
+            cpu_before_record: 0.0,
             cpu_wait: 0.0,
             frames: 0,
             globe: [0.0; 5],
@@ -623,7 +626,7 @@ impl Profile {
     pub fn line(&self) -> String {
         let n = self.frames.max(1) as f64;
         format!(
-            "gpu: stream {:.2} | wind {:.2} | tlas {:.2} | trace {:.2} | denoise {:.2} | resolve {:.2} | sharpen+blit {:.2} = {:.2} ms (slowest frame {:.2}); cpu: lod {:.2} (states {:.2}, list {:.2}, upload {:.2}, {} rebuilds) | record {:.2} | wait {:.2} ms ({} frames)",
+            "gpu: stream {:.2} | wind {:.2} | tlas {:.2} | trace {:.2} | denoise {:.2} | resolve {:.2} | sharpen+blit {:.2} = {:.2} ms (slowest frame {:.2}); cpu: lod {:.2} (states {:.2}, list {:.2}, upload {:.2}, {} rebuilds) | before record {:.2} | record {:.2} | wait {:.2} ms ({} frames)",
             self.gpu[0] / n,
             self.gpu[1] / n,
             self.gpu[2] / n,
@@ -638,6 +641,7 @@ impl Profile {
             self.cpu_lod_parts[1] / n,
             self.cpu_lod_parts[2] / n,
             self.rebuilds,
+            self.cpu_before_record / n,
             self.cpu_record / n,
             self.cpu_wait / n,
             self.frames
@@ -3722,10 +3726,6 @@ census: impostor plants {} in {} tiles ({} in the {} tiles touching the view): {
         // Globe mode: the instances come from the streamed scene (below).
         let mut stats = if self.globe.is_some() { FrameStats::default() } else { self.update_instances(cam, lod, g.lod_params[0])? };
         self.profile.cpu_lod += t_lod.elapsed().as_secs_f64() * 1000.0;
-        if let Some(live) = self.live.as_mut() {
-            let forward = Vec3::new(g.cam_fwd[0], g.cam_fwd[1], g.cam_fwd[2]);
-            live.prepare(cam, forward, 2.0 * g.cam_up[3] / self.swap.extent.height as f32);
-        }
         // Globe mode: the CPU half of streaming (tile choice, worker requests, TLAS instances, mesh
         // LOD) overlaps the previous frame's GPU work; uploads follow the fence.
         let mut globe_states = std::collections::HashMap::new();
@@ -4020,6 +4020,7 @@ census: impostor plants {} in {} tiles ({} in the {} tiles touching the view): {
         if capture {
             self.census = self.census_line(globals);
         }
+        self.profile.cpu_before_record += t_lod.elapsed().as_secs_f64() * 1000.0;
         let t_rec = Instant::now();
         self.ubo.mapped()[..std::mem::size_of::<Globals>()].copy_from_slice(bytemuck::bytes_of(globals));
 
@@ -4326,6 +4327,11 @@ census: impostor plants {} in {} tiles ({} in the {} tiles touching the view): {
             )?;
             self.queries_pending = true;
             self.profile.cpu_record += t_rec.elapsed().as_secs_f64() * 1000.0;
+            // While the card draws this frame: what the living forest needs for the next ones.
+            if let Some(live) = self.live.as_mut() {
+                let forward = Vec3::new(g.cam_fwd[0], g.cam_fwd[1], g.cam_fwd[2]);
+                live.prepare(cam, forward, 2.0 * g.cam_up[3] / self.swap.extent.height as f32);
+            }
             let swaps = [self.swap.raw];
             let idxs = [idx];
             match self.gpu.swapchain_fn.queue_present(

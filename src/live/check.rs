@@ -1,6 +1,7 @@
 //! `--live-check`: do the shaders put leaves where TreeGen puts them? Grows trees both ways and compares the corners.
 
-use super::bake::{fill, pack, packed_size, Detail};
+use super::bake::fill;
+use super::merge::{Detail, Merge};
 use super::bench::on_all_cores;
 use super::treegen::{leaf_cards, tree_species, Grower, Recipe, Spray};
 use crate::gpu::Gpu;
@@ -38,11 +39,14 @@ pub fn run(gpu: &Gpu) -> Result<()> {
             recipe.set_text(c"detail", c"balanced")?;
             recipe.set(c"seed", (i * 31 + 5) as f64)?;
             let grown = grower.grow(&recipe)?;
-            let mut bytes = vec![0; packed_size(&grown, Detail::FULL)];
-            let record = pack(&grown, 0, Detail::FULL, &mut bytes);
+            let mut merge = Merge::default();
+            merge.clear(Detail::FULL);
+            merge.add(&grown, grown.bark, glam::Vec3::ZERO, 0, Detail::FULL);
+            let mut bytes = vec![0; merge.sizes().0];
+            let record = merge.write(&mut bytes, &mut []);
             let sprays: Vec<Spray> = grown.sprays.to_vec();
             let has_autumn = sprays.iter().any(|s| s.colour[0] != s.colour[1]);
-            Ok((record, bytes, sprays, has_autumn, leaf_cards(&recipe)?))
+            Ok((record, bytes, sprays, has_autumn, leaf_cards(&recipe)?, grown.foliage.height))
         },
     )
     .into_iter()
@@ -59,7 +63,7 @@ pub fn run(gpu: &Gpu) -> Result<()> {
 
     let (mut compared, mut trees, mut skipped) = (0usize, 0, Vec::new());
     let mut worst = [(0.0f32, String::new()), (0.0, String::new()), (0.0, String::new())];
-    for (i, (record, bytes, sprays, has_autumn, mesh)) in all.iter().enumerate() {
+    for (i, (record, bytes, sprays, has_autumn, mesh, height)) in all.iter().enumerate() {
         // Fans, flowers on stalks and the like are meshes of their own, which leaves are not counted in.
         let cards = (record.spray_leaves + record.leaf_count) as usize;
         if record.spray_leaves == 0 || mesh.positions.len() != cards * 18 {
@@ -69,7 +73,7 @@ pub fn run(gpu: &Gpu) -> Result<()> {
         let mut skeleton = gpu.create_buffer(bytes.len() as u64, usage, MemoryLocation::CpuToGpu, "check skeleton")?;
         fill(&mut skeleton, 0, bytes);
         let mut tree = gpu.create_buffer(std::mem::size_of_val(record) as u64, usage, MemoryLocation::CpuToGpu, "check tree")?;
-        fill(&mut tree, 0, bytemuck::bytes_of(&record.at(skeleton.addr)));
+        fill(&mut tree, 0, bytemuck::bytes_of(&record.at(skeleton.addr, 0)));
         let count = record.spray_leaves as usize * 4;
         let mut corners = gpu.create_buffer((count * std::mem::size_of::<Corner>()) as u64, usage, MemoryLocation::GpuToCpu, "check corners")?;
         gpu.one_time(|cb| unsafe {
@@ -82,7 +86,6 @@ pub fn run(gpu: &Gpu) -> Result<()> {
         let mut at = 0;
         let mut wrong = [0usize; 3];
         let mut all_off = Vec::new();
-        let mut printed = 0;
         for s in sprays {
             for leaf in 0..s.leaf_count as usize {
                 for c in 0..4 {
@@ -92,15 +95,11 @@ pub fn run(gpu: &Gpu) -> Result<()> {
                     let g = got[at];
                     at += 1;
                     let off = [
-                        Vec3::from(g.at).distance(three(&mesh.positions)) / record.foliage.height,
+                        Vec3::from(g.at).distance(three(&mesh.positions)) / height,
                         (g.uv[0] - mesh.uvs[v * 2]).abs().max((g.uv[1] - mesh.uvs[v * 2 + 1]).abs()),
                         if *has_autumn { 0.0 } else { colour_off(g.colour.into(), three(&mesh.colours)) },
                     ];
                     all_off.push(off[0]);
-                    if off[0] > 1e-3 && printed < 12 && ["Orchid Tree", "Radiata Pine", "Lancewood", "Silver Wattle"].contains(&species[i].as_str()) {
-                        printed += 1;
-                        println!("{} {c} off {:?} leaf {leaf} of {} number {} tile {:?} want {:?} flags {} size {}", species[i], (Vec3::from(g.at) - three(&mesh.positions)).to_array(), s.leaf_count, s.first_leaf, g.uv, &mesh.uvs[v * 2..v * 2 + 2], record.foliage.flags, record.foliage.length);
-                    }
                     for ((worst, wrong), off) in worst.iter_mut().zip(&mut wrong).zip(off) {
                         *wrong += !(off < 3e-5) as usize;
                         if off > worst.0 || off.is_nan() {

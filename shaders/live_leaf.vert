@@ -15,27 +15,30 @@ layout(location = 3) flat out uint look;
 void main() {
     LiveBake b = pc.bakes.v[pc.bake];
     LiveTree t = pc.trees.v[b.tree];
-    points = t.points;
+    points = t.shoots;
     float x = (gl_VertexIndex & 1) != 0 ? 1.0 : -1.0, y = (gl_VertexIndex & 2) != 0 ? 1.0 : 0.0;
-    uint n = gl_InstanceIndex * b.leaf_step;
+    uint n = gl_InstanceIndex * b.leaf_step, plant;
     vec3 at;
     uint tile;
-    look = t.look;
     if (n < t.spray_leaves) {
         uint slot = t.slots.v[n];
-        TgPlacedLeaf leaf = tgLeaf(t.foliage, t.sprays.v[slot >> 16], slot & 0x3FFFu);
-        leaf.size *= b.leaf_scale;
-        at = tgCorner(t.foliage, leaf, x, y);
+        TgSpray s = sprayAt(t, slot, plant);
+        TgPlacedLeaf leaf = tgLeaf(t.kinds.v[plant].foliage, s, leafOf(slot));
+        leaf.size *= b.leaf_scale * t.kinds.v[plant].leaf_scale;
+        at = tgCorner(t.kinds.v[plant].foliage, leaf, x, y);
         normal = leaf.normal + leaf.side * (x * 0.41);
         colour = leaf.colour;
         tile = leaf.tile;
     } else {
         TgLeaf leaf = t.leaves.v[n - t.spray_leaves];
-        at = leaf.base + leaf.direction * (leaf.size * b.leaf_scale * y) + leaf.side * (leaf.half_width * b.leaf_scale * x);
+        plant = floatBitsToUint(leaf.pad0);
+        float scale = b.leaf_scale * t.kinds.v[plant].leaf_scale;
+        at = leaf.base + leaf.direction * (leaf.size * scale * y) + leaf.side * (leaf.half_width * scale * x);
         normal = leaf.normal + leaf.side * (x * 0.41);
         colour = leaf.colour;
         tile = leaf.tile;
     }
+    look = t.kinds.v[plant].look;
     normal = normalize(normal);
     uv = tgPlaceInPicture(tile, x, y);
     place(b, at);

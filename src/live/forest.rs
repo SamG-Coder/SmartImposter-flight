@@ -1,13 +1,15 @@
-//! The forest that grows ahead of the camera. Every frame it looks which trees are in reach and how finely each has to
-//! be seen, has all cores grow what is missing, and lets the graphics card build real geometry from it. Trees that
-//! fall behind make room for the next ones.
+//! The forest that grows ahead of the camera. The land is cut into squares. Close by, every plant of a square stands on
+//! its own, whole: leaves and limbs are worked out anew where a ray meets them. Further out all plants of a square are
+//! one grove with fewer and larger leaves, built in one go, as finely as the distance needs. Every frame the forest
+//! looks what is needed, has all cores grow what is missing, and lets the graphics card build it. What is behind makes
+//! room for what comes. A square never shows two things at once: the new one takes over once it stands.
 
-use super::bake::{pack, packed_size, Detail, TreeRecord};
 use super::geometry::{Builder, Job, Part};
 use super::land::{Land, Place, CELL};
+use super::merge::{Detail, Merge, TreeRecord};
 use super::pictures::Pictures;
 use super::pool::{Arena, Pool, Span, Spans};
-use super::treegen::{Grower, Recipe};
+use super::treegen::{Grower, Kept, Recipe};
 use crate::accel::{create_accel_in, make_instance};
 use crate::gpu::{Buffer, Gpu};
 use anyhow::Result;
@@ -19,23 +21,25 @@ use std::sync::mpsc::{Receiver, Sender};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::Instant;
 
-/// Places for trees on the graphics card. Instances name them with 24 bits.
-const RECORDS: usize = 1 << 16;
-/// Trees that are grown or wait for it at the same time: what all cores finish in a few frames.
-const GROWING: usize = 640;
-/// Per frame at most so many trees are built, with so many triangles, so that no frame takes long.
-const BUILDS: usize = 384;
-const TRIANGLES: u32 = 2_400_000;
+/// Places for records on the graphics card. Instances name them with 24 bits.
+const RECORDS: usize = 1 << 17;
+/// Plants and groves that are grown or wait for it at the same time: what all cores finish in a few frames.
+const GROWING: usize = 160;
+/// Per frame at most so many blocks are built, with so many triangles, so that no frame takes long.
+const BUILDS: usize = 256;
+const TRIANGLES: u32 = 1_600_000;
 /// Whatever is smaller than its distance by this factor is not worth a real plant (some ten pixels).
 const SMALLEST: f32 = 130.0;
 const MB: u64 = 1 << 20;
 
-type Key = ((i32, i32), u16);
+type Cell = (i32, i32);
 
 #[derive(Clone)]
 pub struct Settings {
-    /// Real trees stand up to here (m).
+    /// Real plants stand up to here (m).
     pub reach: f32,
+    /// Squares closer than this hold whole plants (m).
+    pub near: f32,
     /// Leaves are thinned out as soon as one covers less than so many pixels.
     pub leaf_pixels: f32,
     pub picture_size: u32,
@@ -43,58 +47,142 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { reach: 700.0, leaf_pixels: 1.5, picture_size: 512 }
+        Self { reach: 2000.0, near: 200.0, leaf_pixels: 1.5, picture_size: 512 }
     }
 }
 
-/// What the workers are asked for, and what they bring back.
+/// How a square is shown: whole plants (with leaves that fold from close by), or a grove for a ring of distance.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
+enum Form {
+    Whole { folded: bool },
+    Grove(u32),
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+enum Owner {
+    Plant(Cell, u16),
+    Grove(Cell),
+}
+
+impl Owner {
+    fn cell(&self) -> Cell {
+        match *self {
+            Owner::Plant(cell, _) | Owner::Grove(cell) => cell,
+        }
+    }
+}
+
 struct Task {
-    key: Key,
-    place: Place,
+    owner: Owner,
+    form: Form,
+    places: Vec<Place>,
+    /// Where the block begins: the foot of a whole plant, the corner of a grove.
+    origin: Vec3,
     detail: Detail,
 }
+
+/// What the workers bring back. No block if there was no memory for it.
 struct Grown {
-    key: Key,
-    detail: Detail,
-    /// Nothing if there was no memory for it.
-    tree: Option<(Span, TreeRecord)>,
+    owner: Owner,
+    form: Form,
+    origin: Vec3,
+    block: Option<Block>,
+}
+
+struct Block {
+    stay: Span,
+    pass: Option<Span>,
+    record: TreeRecord,
+    /// What building it takes, once asked: sizes of the finished structures and of their scratch memory.
+    sizes: Option<[(u64, u64); 2]>,
 }
 
 struct Growers {
+    keeper: Arc<Mutex<Keeper>>,
     queue: Arc<(Mutex<(Vec<Task>, bool)>, Condvar)>,
     done: Receiver<Grown>,
     threads: Vec<std::thread::JoinHandle<()>>,
 }
 
-/// Skeletons lie in memory of the graphics card that the processor can write. Workers write there directly.
+/// Plants that have been grown, oldest first: the camera has left them behind, mostly.
+#[derive(Default)]
+struct Keeper {
+    plants: HashMap<u64, Arc<Kept>>,
+    order: std::collections::VecDeque<u64>,
+    bytes: usize,
+}
+
+/// So much of the processor's memory holds grown plants.
+const KEEP: usize = 6 << 30;
+
+impl Keeper {
+    fn key(place: &Place) -> u64 {
+        (place.seed as u64) << 32 | (place.species as u64) << 16 | (place.height * 100.0) as u64 & 0xFFFF
+    }
+    fn get(&self, place: &Place) -> Option<Arc<Kept>> {
+        self.plants.get(&Self::key(place)).cloned()
+    }
+    fn put(&mut self, place: &Place, kept: Arc<Kept>) {
+        let key = Self::key(place);
+        self.bytes += kept.bytes();
+        if self.plants.insert(key, kept).is_none() {
+            self.order.push_back(key);
+        }
+        while self.bytes > KEEP {
+            let Some(old) = self.order.pop_front() else { break };
+            if let Some(k) = self.plants.remove(&old) {
+                self.bytes -= k.bytes();
+            }
+        }
+    }
+}
+
+/// Plants lie in memory of the graphics card that the processor can write. Workers write there directly.
 #[derive(Clone)]
-struct Skeletons {
+struct Memory {
     spans: Arc<Mutex<Spans>>,
-    memory: *mut u8,
+    bytes: *mut u8,
     address: u64,
 }
-unsafe impl Send for Skeletons {}
+unsafe impl Send for Memory {}
 
 impl Growers {
-    fn new(land: &Arc<Land>, skeletons: &Skeletons) -> Self {
+    fn new(land: &Arc<Land>, memory: &Memory) -> Self {
         let queue = Arc::new((Mutex::new((Vec::<Task>::new(), false)), Condvar::new()));
         let (send, done) = std::sync::mpsc::channel();
+        let keeper = Arc::new(Mutex::new(Keeper::default()));
         // Two threads of the processor are left for the picture.
         let count = std::thread::available_parallelism().map_or(8, |n| n.get()).saturating_sub(2).max(1);
         let threads = (0..count)
             .map(|_| {
-                let (queue, send, land, skeletons) = (queue.clone(), send.clone(), land.clone(), skeletons.clone());
-                std::thread::spawn(move || grow_all(&queue, &send, &land, &skeletons))
+                let (queue, send, land, memory, keeper) = (queue.clone(), send.clone(), land.clone(), memory.clone(), keeper.clone());
+                std::thread::spawn(move || grow_all(&queue, &send, &land, &memory, &keeper))
             })
             .collect();
-        Self { queue, done, threads }
+        Self { keeper, queue, done, threads }
     }
 }
 
-fn grow_all(queue: &(Mutex<(Vec<Task>, bool)>, Condvar), send: &Sender<Grown>, land: &Land, skeletons: &Skeletons) {
-    let skeletons = skeletons.clone();
+/// Workers give way to the thread that makes the picture.
+fn give_way() {
+    #[cfg(windows)]
+    {
+        #[link(name = "kernel32")]
+        extern "system" {
+            fn GetCurrentThread() -> isize;
+            fn SetThreadPriority(thread: isize, priority: i32) -> i32;
+        }
+        const BELOW_NORMAL: i32 = -1;
+        unsafe { SetThreadPriority(GetCurrentThread(), BELOW_NORMAL) };
+    }
+}
+
+fn grow_all(queue: &(Mutex<(Vec<Task>, bool)>, Condvar), send: &Sender<Grown>, land: &Land, memory: &Memory, keeper: &Mutex<Keeper>) {
+    give_way();
+    let memory = memory.clone();
     let mut grower = Grower::new().expect("no memory for a skeleton");
     let mut recipes: HashMap<u16, Recipe> = HashMap::new();
+    let mut merge = Merge::default();
     loop {
         let task = {
             let mut held = queue.0.lock().unwrap();
@@ -108,19 +196,45 @@ fn grow_all(queue: &(Mutex<(Vec<Task>, bool)>, Condvar), send: &Sender<Grown>, l
                 }
             }
         };
-        let place = &task.place;
-        let recipe = recipes.entry(place.species).or_insert_with(|| Recipe::new(&land.species[place.species as usize]).expect("a known kind"));
-        let grown = (recipe.set(c"seed", (place.seed & 0xF_FFFF) as f64))
-            .and_then(|_| recipe.set(c"height", place.height as f64))
-            .and_then(|_| grower.grow(recipe))
-            .expect("every kind of tree grows");
-        let size = packed_size(&grown, task.detail);
-        let span = skeletons.spans.lock().unwrap().take(size as u64);
-        let tree = span.map(|span| {
-            let to = unsafe { std::slice::from_raw_parts_mut(skeletons.memory.add(span.offset as usize), size) };
-            (span, pack(&grown, place.species as u32, task.detail, to).at(skeletons.address + span.offset))
+        merge.clear(task.detail);
+        for place in &task.places {
+            let kept = keeper.lock().unwrap().get(place);
+            let kept = kept.unwrap_or_else(|| {
+                let recipe = recipes.entry(place.species).or_insert_with(|| Recipe::new(&land.species[place.species as usize]).expect("a known kind"));
+                let grown = (recipe.set(c"seed", (place.seed & 0xF_FFFF) as f64))
+                    .and_then(|_| recipe.set(c"height", place.height as f64))
+                    .and_then(|_| grower.grow(recipe))
+                    .expect("every kind grows");
+                let kept = Arc::new(Kept::new(&grown));
+                keeper.lock().unwrap().put(place, kept.clone());
+                kept
+            });
+            let grown = kept.grown();
+            merge.add(&grown, grown.bark, place.foot - task.origin, place.species as u32, task.detail);
+        }
+        let (stay_size, pass_size) = merge.sizes();
+        let spans = {
+            let mut spans = memory.spans.lock().unwrap();
+            let stay = spans.take(stay_size as u64);
+            let pass = if pass_size > 0 { spans.take(pass_size as u64) } else { None };
+            match (stay, pass) {
+                (Some(stay), pass) if pass.is_some() || pass_size == 0 => Some((stay, pass)),
+                (stay, pass) => {
+                    for span in [stay, pass].into_iter().flatten() {
+                        spans.give(span);
+                    }
+                    None
+                }
+            }
+        };
+        let block = spans.map(|(stay, pass)| {
+            let slice = |span: Span, size: usize| unsafe { std::slice::from_raw_parts_mut(memory.bytes.add(span.offset as usize), size) };
+            let mut none = [0u8; 0];
+            let record = merge.write(slice(stay, stay_size), pass.map(|p| slice(p, pass_size)).unwrap_or(&mut none));
+            let record = record.at(memory.address + stay.offset, memory.address + pass.map_or(0, |p| p.offset));
+            Block { stay, pass, record, sizes: None }
         });
-        if send.send(Grown { key: task.key, detail: task.detail, tree }).is_err() {
+        if send.send(Grown { owner: task.owner, form: task.form, origin: task.origin, block }).is_err() {
             return;
         }
     }
@@ -133,33 +247,51 @@ struct Shape {
     span: Span,
 }
 
-/// A tree as it stands on the graphics card.
+/// A block as it stands on the graphics card.
 struct Standing {
-    detail: Detail,
+    form: Form,
+    origin: Vec3,
     record: u32,
-    skeleton: Span,
+    stay: Span,
     shapes: [Option<Shape>; 2],
+    triangles: u32,
+    round_pieces: u32,
 }
 
-struct Tree {
-    place: Place,
-    now: Option<Standing>,
-    /// What has been asked for.
-    coming: Option<Detail>,
+struct Square {
+    places: Vec<Place>,
+    /// What it should be shown as now.
+    wanted: Option<Form>,
+    plants: Vec<Option<Standing>>,
+    plants_coming: Vec<Option<Form>>,
+    grove: Option<Standing>,
+    grove_coming: Option<Form>,
+    /// Its plants have been counted as seen.
+    seen: bool,
+}
+
+impl Square {
+    fn stop_waiting(&mut self, owner: Owner) {
+        match owner {
+            Owner::Grove(_) => self.grove_coming = None,
+            Owner::Plant(_, i) => self.plants_coming[i as usize] = None,
+        }
+    }
 }
 
 /// Built in the last frame. Now its true size is known, and it moves to where it stays.
 struct Building {
-    key: Key,
+    owner: Owner,
     standing: Standing,
+    pass: Option<Span>,
     rough: [Option<vk::AccelerationStructureKHR>; 2],
 }
 
 #[derive(Default, Clone, Copy)]
 pub struct Counts {
-    /// Since the start.
+    /// Plants grown since the start: each time a block is grown, all of its plants.
     pub grown: u64,
-    /// New to the picture since the start: not counting those that were there with other detail.
+    /// Plants new to the picture since the start: not counting those that were there with other detail.
     pub new: u64,
     pub standing: usize,
     pub waiting: usize,
@@ -167,8 +299,13 @@ pub struct Counts {
     pub round_pieces: u64,
     pub skeleton_bytes: u64,
     pub shape_bytes: u64,
-    /// Frames in which trees had to wait for memory.
+    /// Frames in which plants had to wait for memory.
     pub short_of_memory: u64,
+    /// Milliseconds of the main thread, summed: deciding, then taking in.
+    pub prepare_ms: f64,
+    pub update_ms: f64,
+    /// of taking in: what was built, what was grown, what rays meet
+    pub parts_ms: [f64; 3],
 }
 
 pub struct Forest {
@@ -178,15 +315,15 @@ pub struct Forest {
     pub records: Buffer,
     free: Vec<u32>,
     builder: Builder,
-    skeletons: Pool,
-    skeleton_spans: Arc<Mutex<Spans>>,
+    memory: Buffer,
+    spans: Arc<Mutex<Spans>>,
     shapes: Pool,
     rough: [Arena; 2],
     scratch: Arena,
     corners: Arena,
     queries: vk::QueryPool,
     growers: Growers,
-    cells: HashMap<(i32, i32), Vec<Tree>>,
+    squares: HashMap<Cell, Square>,
     growing: usize,
     ready: Vec<Grown>,
     building: Vec<Building>,
@@ -196,6 +333,7 @@ pub struct Forest {
     /// No longer needed once the frame that is being drawn is done.
     leaving: Vec<Standing>,
     spent: Vec<vk::AccelerationStructureKHR>,
+    passed: Vec<Span>,
     frame: usize,
     pub instances: Vec<vk::AccelerationStructureInstanceKHR>,
     pub counts: Counts,
@@ -219,9 +357,10 @@ impl Forest {
         let storage = vk::BufferUsageFlags::STORAGE_BUFFER;
         let input = storage | vk::BufferUsageFlags::ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_KHR;
         let shape = vk::BufferUsageFlags::ACCELERATION_STRUCTURE_STORAGE_KHR;
-        let mut skeletons = Pool::new(gpu, 3072 * MB, input, MemoryLocation::CpuToGpu, "live skeletons")?;
-        let skeleton_spans = Arc::new(Mutex::new(Spans::new(3072 * MB)));
-        let access = Skeletons { spans: skeleton_spans.clone(), memory: skeletons.buffer.mapped().as_mut_ptr(), address: skeletons.buffer.addr };
+        const MEMORY: u64 = 3000 * MB;
+        let mut memory = gpu.create_buffer(MEMORY, input, MemoryLocation::CpuToGpu, "live plants")?;
+        let spans = Arc::new(Mutex::new(Spans::new(MEMORY)));
+        let access = Memory { spans: spans.clone(), bytes: memory.mapped().as_mut_ptr(), address: memory.addr };
         let mut builder = Builder::new(gpu, pictures.masks.map)?;
         builder.flags = vk::BuildAccelerationStructureFlagsKHR::PREFER_FAST_TRACE | vk::BuildAccelerationStructureFlagsKHR::ALLOW_COMPACTION;
         let queries = unsafe {
@@ -237,14 +376,14 @@ impl Forest {
             records: gpu.create_buffer((RECORDS * std::mem::size_of::<TreeRecord>()) as u64, storage, MemoryLocation::CpuToGpu, "live records")?,
             free: (0..RECORDS as u32).rev().collect(),
             builder,
-            skeletons,
-            skeleton_spans,
+            memory,
+            spans,
             shapes: Pool::new(gpu, 4000 * MB, shape, MemoryLocation::GpuOnly, "live shapes")?,
-            rough: [Arena::new(gpu, 384 * MB, shape, "live rough shapes")?, Arena::new(gpu, 384 * MB, shape, "live rough shapes")?],
-            scratch: Arena::new(gpu, 384 * MB, storage, "live build scratch")?,
-            corners: Arena::new(gpu, 160 * MB, input, "live leaf corners")?,
+            rough: [Arena::new(gpu, 320 * MB, shape, "live rough shapes")?, Arena::new(gpu, 320 * MB, shape, "live rough shapes")?],
+            scratch: Arena::new(gpu, 320 * MB, storage, "live build scratch")?,
+            corners: Arena::new(gpu, 128 * MB, input, "live leaf corners")?,
             queries,
-            cells: HashMap::new(),
+            squares: HashMap::new(),
             growing: 0,
             ready: Vec::new(),
             building: Vec::new(),
@@ -252,74 +391,120 @@ impl Forest {
             copies: Vec::new(),
             leaving: Vec::new(),
             spent: Vec::new(),
+            passed: Vec::new(),
             frame: 0,
             instances: Vec::new(),
             counts: Counts::default(),
         })
     }
 
-    /// How finely a tree has to be seen from here. `pixel`: how wide one is at a metre.
-    fn detail(&self, distance: f32, pixel: f32) -> Detail {
-        let width = distance * pixel;
-        const LEAF: f32 = 0.2; // a middling leaf (m)
-        let step = (self.settings.leaf_pixels * width / LEAF).powi(2).max(1.0);
-        let leaf_step = 1u32 << (step.log2().floor() as u32).min(5);
-        Detail { leaf_step, columns: if distance < 60.0 { 3 } else { 2 }, thinnest: if leaf_step == 1 && distance < 60.0 { 0.0 } else { width * 0.12 } }
+    /// The form a square should take at this distance; `now`: the one it has, kept a little longer at the edges.
+    fn form(&self, distance: f32, now: Option<Form>) -> Form {
+        let near = self.settings.near;
+        let folded = match now {
+            Some(Form::Whole { folded: true }) => distance < 66.0,
+            _ => distance < 60.0,
+        };
+        let whole_now = matches!(now, Some(Form::Whole { .. }));
+        if distance < near * if whole_now { 1.08 } else { 1.0 } {
+            return Form::Whole { folded };
+        }
+        // (at the edge of two rings the one it has stays)
+        if let Some(Form::Grove(k)) = now {
+            let (low, high) = (near * 2f32.powi(k as i32), near * 2f32.powi(k as i32 + 1));
+            if distance > low * 0.92 && distance < high * 1.08 {
+                return Form::Grove(k);
+            }
+        }
+        Form::Grove((distance / near).log2().floor().max(0.0) as u32)
     }
 
-    /// While the last frame is still being drawn: which trees are needed, and which are not any more.
+    /// How finely a form is handed over. `pixel`: how wide one is at a metre.
+    fn detail(&self, form: Form, pixel: f32) -> Detail {
+        let near = self.settings.near;
+        match form {
+            Form::Whole { folded } => Detail { pixel: 0.0, leaf_pixels: self.settings.leaf_pixels, columns: if folded { 3 } else { 2 }, whole: true },
+            // (for the middle of the ring)
+            Form::Grove(k) => Detail { pixel: pixel * near * 2f32.powi(k as i32) * 1.41, leaf_pixels: self.settings.leaf_pixels, columns: 2, whole: false },
+        }
+    }
+
+    /// While the last frame is still being drawn: which plants are needed, and which are not any more.
     pub fn prepare(&mut self, eye: Vec3, forward: Vec3, pixel: f32) {
+        let start = Instant::now();
+        self.prepare_inner(eye, forward, pixel);
+        self.counts.prepare_ms += start.elapsed().as_secs_f64() * 1000.0;
+    }
+
+    fn prepare_inner(&mut self, eye: Vec3, forward: Vec3, pixel: f32) {
         let reach = self.settings.reach;
         let look = forward.xz().normalize_or(Vec2::NEG_Y);
-        // Trees to both sides of the picture stay a while. Close ones stand all around: they cast shadows.
+        // Squares to both sides of the picture stay a while. Close ones stand all around: they cast shadows.
         let in_sight = |middle: Vec2, slack: f32| {
             let to = middle - eye.xz();
             let d = to.length();
-            let near = 110.0 + slack;
-            d < near || (d < reach + CELL + slack && to.dot(look) > (0.6 - slack * 0.002) * d - CELL)
+            d < 120.0 + slack || (d < reach + CELL + slack && to.dot(look) > (0.55 - slack * 0.002) * d - CELL)
         };
-        let middle = |c: (i32, i32)| Vec2::new(c.0 as f32 + 0.5, c.1 as f32 + 0.5) * CELL;
-
-        let gone: Vec<_> = self.cells.keys().copied().filter(|&c| !in_sight(middle(c), 60.0)).collect();
+        let middle = |c: Cell| Vec2::new(c.0 as f32 + 0.5, c.1 as f32 + 0.5) * CELL;
+        let gone: Vec<_> = self.squares.keys().copied().filter(|&c| !in_sight(middle(c), 80.0)).collect();
         for cell in gone {
-            self.leaving.extend(self.cells.remove(&cell).unwrap().into_iter().filter_map(|tree| tree.now));
+            let square = self.squares.remove(&cell).unwrap();
+            self.leaving.extend(square.plants.into_iter().flatten().chain(square.grove));
         }
         let home = (eye.xz() / CELL).floor();
         let n = (reach / CELL).ceil() as i32 + 1;
         for z in -n..=n {
             for x in -n..=n {
                 let cell = (home.x as i32 + x, home.y as i32 + z);
-                if !self.cells.contains_key(&cell) && in_sight(middle(cell), 0.0) {
-                    let trees = self.land.plant(cell).into_iter().map(|place| Tree { place, now: None, coming: None }).collect();
-                    self.cells.insert(cell, trees);
+                if !self.squares.contains_key(&cell) && in_sight(middle(cell), 0.0) {
+                    let places = self.land.plant(cell);
+                    let count = places.len();
+                    let square = Square { places, wanted: None, plants: (0..count).map(|_| None).collect(), plants_coming: vec![None; count], grove: None, grove_coming: None, seen: false };
+                    self.squares.insert(cell, square);
                 }
             }
         }
 
-        // What is missing, the closest first.
-        let mut wanted = Vec::new();
-        for (&cell, trees) in &self.cells {
-            for (i, tree) in trees.iter().enumerate() {
-                let distance = (tree.place.foot + Vec3::Y * tree.place.height * 0.5).distance(eye);
-                if distance > reach.min(tree.place.height * SMALLEST) || tree.coming.is_some() {
-                    continue;
+        // What is missing, the most urgent first. (Only those that are handed out become tasks.)
+        let mut wanted: Vec<(f32, Owner, Form)> = Vec::new();
+        let mut waiting = 0;
+        let mut forms = Vec::new();
+        for (&cell, square) in &self.squares {
+            if square.places.is_empty() {
+                continue;
+            }
+            let ground = square.places[0].foot.y;
+            let distance = ((Vec3::new(middle(cell).x, ground, middle(cell).y) - eye).length() - CELL * 0.7).max(0.0);
+            let form = self.form(distance, square.wanted);
+            forms.push((cell, form));
+            let shown_at_all = square.grove.is_some() || square.plants.iter().any(|p| p.is_some());
+            // (what has nothing yet comes first; finer detail for what is there already waits a little)
+            let later = if shown_at_all { 150.0 } else { 0.0 };
+            match form {
+                Form::Grove(_) => {
+                    let tall = square.places.iter().map(|p| p.height).fold(0.0, f32::max);
+                    if distance > tall * SMALLEST || square.grove_coming.is_some() || square.grove.as_ref().is_some_and(|g| g.form == form) {
+                        continue;
+                    }
+                    waiting += 1;
+                    wanted.push((distance + later, Owner::Grove(cell), form));
                 }
-                let detail = self.detail(distance, pixel);
-                let urgency = match &tree.now {
-                    None => distance,
-                    Some(now) => {
-                        // Back to fewer leaves only once that saves a lot.
-                        let (has, needs) = (now.detail.leaf_step, detail.leaf_step);
-                        if has == needs && now.detail.columns >= detail.columns || has < needs && has * 4 > needs {
+                Form::Whole { .. } => {
+                    for (i, place) in square.places.iter().enumerate() {
+                        if square.plants_coming[i].is_some() || square.plants[i].as_ref().is_some_and(|p| p.form == form) {
                             continue;
                         }
-                        if has > needs { distance * 1.2 } else { distance + reach }
+                        waiting += 1;
+                        let d = (place.foot + Vec3::Y * place.height * 0.5).distance(eye);
+                        wanted.push((d + later, Owner::Plant(cell, i as u16), form));
                     }
-                };
-                wanted.push((urgency, (cell, i as u16), detail));
+                }
             }
         }
-        self.counts.waiting = wanted.len();
+        for (cell, form) in forms {
+            self.squares.get_mut(&cell).unwrap().wanted = Some(form);
+        }
+        self.counts.waiting = waiting;
         let room = GROWING.saturating_sub(self.growing);
         if wanted.len() > room && room > 0 {
             wanted.select_nth_unstable_by(room - 1, |a, b| a.0.total_cmp(&b.0));
@@ -329,10 +514,22 @@ impl Forest {
         if !wanted.is_empty() {
             let mut queue = self.growers.queue.0.lock().unwrap();
             let before = std::mem::take(&mut queue.0);
-            for (_, key, detail) in wanted {
-                let tree = &mut self.cells.get_mut(&key.0).unwrap()[key.1 as usize];
-                tree.coming = Some(detail);
-                queue.0.push(Task { key, place: tree.place, detail });
+            for (_, owner, form) in wanted {
+                let detail = self.detail(form, pixel);
+                let square = self.squares.get_mut(&owner.cell()).unwrap();
+                let task = match owner {
+                    Owner::Grove(cell) => {
+                        square.grove_coming = Some(form);
+                        let origin = Vec3::new(cell.0 as f32 * CELL, square.places[0].foot.y, cell.1 as f32 * CELL);
+                        Task { owner, form, places: square.places.clone(), origin, detail }
+                    }
+                    Owner::Plant(_, i) => {
+                        square.plants_coming[i as usize] = Some(form);
+                        let place = square.places[i as usize];
+                        Task { owner, form, places: vec![place], origin: place.foot, detail }
+                    }
+                };
+                queue.0.push(task);
                 self.growing += 1;
             }
             queue.0.extend(before);
@@ -343,7 +540,7 @@ impl Forest {
 
     fn remove(&mut self, gpu: &Gpu, standing: Standing) {
         self.free.push(standing.record);
-        self.skeleton_spans.lock().unwrap().give(standing.skeleton);
+        self.spans.lock().unwrap().give(standing.stay);
         for shape in standing.shapes.into_iter().flatten() {
             unsafe { gpu.accel_fn.destroy_acceleration_structure(shape.raw, None) };
             self.shapes.spans.give(shape.span);
@@ -352,6 +549,14 @@ impl Forest {
 
     /// Once the last frame has been drawn: moves what it built to where it stays, and takes in what has been grown.
     pub fn update(&mut self, gpu: &Gpu) -> Result<()> {
+        let start = Instant::now();
+        let done = self.update_inner(gpu);
+        self.counts.update_ms += start.elapsed().as_secs_f64() * 1000.0;
+        done
+    }
+
+    fn update_inner(&mut self, gpu: &Gpu) -> Result<()> {
+        let t0 = Instant::now();
         self.copies.clear();
         self.jobs.clear();
         for raw in self.spent.drain(..) {
@@ -360,6 +565,13 @@ impl Forest {
         for standing in std::mem::take(&mut self.leaving) {
             self.remove(gpu, standing);
         }
+        {
+            let mut spans = self.spans.lock().unwrap();
+            for span in self.passed.drain(..) {
+                spans.give(span);
+            }
+        }
+
         // --- What the last frame built
         let building = std::mem::take(&mut self.building);
         let mut sizes = vec![0u64; building.len() * 2];
@@ -368,6 +580,7 @@ impl Forest {
         }
         for (i, mut b) in building.into_iter().enumerate() {
             self.spent.extend(b.rough.iter().flatten());
+            self.passed.extend(b.pass);
             let mut fits = true;
             for (k, rough) in b.rough.iter().enumerate() {
                 let Some(rough) = *rough else { continue };
@@ -380,34 +593,53 @@ impl Forest {
                     None => fits = false,
                 }
             }
-            let tree = self.cells.get_mut(&b.key.0).map(|trees| &mut trees[b.key.1 as usize]);
-            match tree {
-                Some(tree) if fits => {
-                    tree.coming = None;
-                    if tree.now.is_none() {
-                        self.counts.new += 1;
-                        self.kinds[tree.place.species as usize] = true;
-                    }
-                    if let Some(old) = tree.now.replace(b.standing) {
-                        self.remove(gpu, old);
-                    }
+            if b.pass.is_some() {
+                // rays only read what stays
+                let at = b.standing.record as usize * std::mem::size_of::<TreeRecord>();
+                let record: TreeRecord = *bytemuck::from_bytes(&self.records.mapped()[at..at + std::mem::size_of::<TreeRecord>()]);
+                super::bake::fill(&mut self.records, at, bytemuck::bytes_of(&record.without_pass()));
+            }
+            let cell = b.owner.cell();
+            if !fits {
+                self.counts.short_of_memory += 1;
+            }
+            let Some(square) = self.squares.get_mut(&cell).filter(|_| fits) else {
+                if let Some(square) = self.squares.get_mut(&cell) {
+                    square.stop_waiting(b.owner);
                 }
-                tree => {
-                    if let Some(tree) = tree {
-                        tree.coming = None;
-                        self.counts.short_of_memory += 1;
-                    }
-                    self.copies.retain(|c| !b.standing.shapes.iter().flatten().any(|s| s.raw == c.1));
-                    self.remove(gpu, b.standing);
+                self.copies.retain(|c| !b.standing.shapes.iter().flatten().any(|s| s.raw == c.1));
+                self.remove(gpu, b.standing);
+                continue;
+            };
+            square.stop_waiting(b.owner);
+            let old = match b.owner {
+                Owner::Grove(_) => square.grove.replace(b.standing),
+                Owner::Plant(_, i) => square.plants[i as usize].replace(b.standing),
+            };
+            if !square.seen {
+                square.seen = true;
+                self.counts.new += square.places.len() as u64;
+                for p in &square.places {
+                    self.kinds[p.species as usize] = true;
                 }
+            }
+            self.leaving.extend(old);
+        }
+        // Squares that have what they want let go of what they had.
+        for square in self.squares.values_mut() {
+            let all_plants = square.plants.iter().all(|p| p.is_some());
+            match square.wanted {
+                Some(Form::Whole { .. }) if all_plants => self.leaving.extend(square.grove.take()),
+                Some(Form::Grove(k)) if square.grove.as_ref().is_some_and(|g| g.form == Form::Grove(k)) => self.leaving.extend(square.plants.iter_mut().filter_map(|p| p.take())),
+                _ => {}
             }
         }
         self.frame += 1;
 
+        let t1 = Instant::now();
         // --- What has been grown
         while let Ok(grown) = self.growers.done.try_recv() {
             self.growing -= 1;
-            self.counts.grown += 1;
             self.ready.push(grown);
         }
         let side = self.frame & 1;
@@ -416,31 +648,48 @@ impl Forest {
         self.corners.clear();
         let mut triangles = 0;
         let mut rest = Vec::new();
-        for grown in std::mem::take(&mut self.ready) {
-            let Some((skeleton, tree)) = grown.tree else {
+        for mut grown in std::mem::take(&mut self.ready) {
+            let cell = grown.owner.cell();
+            if self.building.len() >= BUILDS || triangles >= TRIANGLES {
+                rest.push(grown);
+                continue;
+            }
+            let Some(mut block) = grown.block.take() else {
                 self.counts.short_of_memory += 1;
-                if let Some(trees) = self.cells.get_mut(&grown.key.0) {
-                    trees[grown.key.1 as usize].coming = None;
+                if let Some(square) = self.squares.get_mut(&cell) {
+                    square.stop_waiting(grown.owner);
                 }
                 continue;
             };
-            if !self.cells.contains_key(&grown.key.0) {
-                self.skeleton_spans.lock().unwrap().give(skeleton); // the camera has moved on
+            if !self.squares.contains_key(&cell) {
+                // the camera has moved on
+                let mut spans = self.spans.lock().unwrap();
+                spans.give(block.stay);
+                if let Some(pass) = block.pass {
+                    spans.give(pass);
+                }
                 continue;
             }
+            let tree = block.record;
             let parts = [Part::Limbs, Part::Leaves];
             let more = Part::Leaves.count(&tree);
-            let sizes = parts.map(|p| if p.count(&tree) > 0 { self.builder.sizes(gpu, &tree, p) } else { (0, 0) });
+            let sizes = *block.sizes.get_or_insert_with(|| parts.map(|p| if p.count(&tree) > 0 { self.builder.sizes(gpu, &tree, p) } else { (0, 0) }));
             let fits = self.building.len() < BUILDS
                 && (triangles == 0 || triangles + more <= TRIANGLES)
                 && sizes.iter().map(|s| s.0 + 512).sum::<u64>() <= self.rough[side].left()
                 && sizes.iter().map(|s| s.1 + 512).sum::<u64>() <= self.scratch.left()
                 && Part::Leaves.bytes(&tree) + 512 <= self.corners.left()
                 && !self.free.is_empty();
-            if !fits {
-                rest.push(Grown { key: grown.key, detail: grown.detail, tree: Some((skeleton, tree)) });
+            if tree.cards() > super::geometry::MOST_LEAVES {
+                // (cannot happen with the land as it is: a square would need a hundred whole oaks)
+                self.spans.lock().unwrap().give(block.stay);
                 continue;
             }
+            if !fits {
+                rest.push(Grown { block: Some(block), ..grown });
+                continue;
+            }
+            self.counts.grown += tree.kind_count as u64;
             triangles += more;
             let record = self.free.pop().unwrap();
             let at = record as usize * std::mem::size_of::<TreeRecord>();
@@ -456,21 +705,29 @@ impl Forest {
                 let corners = if part == Part::Leaves { self.corners.take(part.bytes(&tree)).unwrap() } else { 0 };
                 self.jobs.push(Job { number: record, tree, part, corners, scratch: self.scratch.take(sizes[k].1).unwrap(), into });
             }
-            self.building.push(Building { key: grown.key, standing: Standing { detail: grown.detail, record, skeleton, shapes: [None, None] }, rough });
+            let standing = Standing { form: grown.form, origin: grown.origin, record, stay: block.stay, shapes: [None, None], triangles: more, round_pieces: tree.piece_count };
+            self.building.push(Building { owner: grown.owner, standing, pass: block.pass, rough });
         }
         self.ready = rest;
 
+        let t2 = Instant::now();
         // --- What rays can meet now
         self.instances.clear();
         self.counts.standing = 0;
         self.counts.triangles = 0;
         self.counts.round_pieces = 0;
         let flags = vk::GeometryInstanceFlagsKHR::TRIANGLE_FACING_CULL_DISABLE;
-        for trees in self.cells.values() {
-            for tree in trees {
-                let Some(now) = &tree.now else { continue };
-                self.counts.standing += 1;
-                let m = glam::Affine3A::from_translation(tree.place.foot);
+        for square in self.squares.values() {
+            let all_plants = square.plants.iter().all(|p| p.is_some());
+            let show_grove = square.grove.is_some() && !(matches!(square.wanted, Some(Form::Whole { .. })) && all_plants);
+            let (grove, plants) = if show_grove { (square.grove.as_ref(), None) } else { (None, Some(square.plants.iter().flatten())) };
+            if grove.is_some() || square.plants.iter().any(|p| p.is_some()) {
+                self.counts.standing += square.places.len();
+            }
+            for now in grove.into_iter().chain(plants.into_iter().flatten()) {
+                self.counts.triangles += now.triangles as u64;
+                self.counts.round_pieces += now.round_pieces as u64;
+                let m = glam::Affine3A::from_translation(now.origin);
                 for (shape, hit) in now.shapes.iter().zip([super::HIT_LIMB, super::HIT_LEAF]) {
                     if let Some(shape) = shape {
                         self.instances.push(make_instance(&m, now.record, 1, hit, flags, shape.address));
@@ -478,12 +735,15 @@ impl Forest {
                 }
             }
         }
-        self.counts.skeleton_bytes = self.skeleton_spans.lock().unwrap().used;
+        self.counts.skeleton_bytes = self.spans.lock().unwrap().used;
         self.counts.shape_bytes = self.shapes.spans.used;
+        self.counts.parts_ms[0] += (t1 - t0).as_secs_f64() * 1000.0;
+        self.counts.parts_ms[1] += (t2 - t1).as_secs_f64() * 1000.0;
+        self.counts.parts_ms[2] += t2.elapsed().as_secs_f64() * 1000.0;
         Ok(())
     }
 
-    /// Before rays are traced: builds new trees, and moves the last ones together.
+    /// Before rays are traced: builds new blocks, and moves the last ones together.
     pub fn record(&mut self, gpu: &Gpu, cb: vk::CommandBuffer) {
         let d = &gpu.device;
         let build = vk::PipelineStageFlags2::ACCELERATION_STRUCTURE_BUILD_KHR;
@@ -500,22 +760,16 @@ impl Forest {
         unsafe { d.cmd_reset_query_pool(cb, self.queries, 0, 2 * BUILDS as u32) };
         for (i, b) in self.building.iter().enumerate() {
             for k in 0..2 {
-                // (a tree without leaves has only one: its query is answered by the other)
-                let shape = b.rough[k].or(b.rough[1 - k]).expect("a tree has something");
+                // (a block without leaves has only one: its query is answered by the other)
+                let shape = b.rough[k].or(b.rough[1 - k]).expect("a block has something");
                 unsafe {
-                    gpu.accel_fn.cmd_write_acceleration_structures_properties(
-                        cb,
-                        &[shape],
-                        vk::QueryType::ACCELERATION_STRUCTURE_COMPACTED_SIZE_KHR,
-                        self.queries,
-                        (2 * i + k) as u32,
-                    )
+                    gpu.accel_fn.cmd_write_acceleration_structures_properties(cb, &[shape], vk::QueryType::ACCELERATION_STRUCTURE_COMPACTED_SIZE_KHR, self.queries, (2 * i + k) as u32)
                 };
             }
         }
     }
 
-    /// Of the kinds of trees, how many have been seen.
+    /// Of the kinds of plants, how many have been seen.
     pub fn kinds_seen(&self) -> usize {
         self.kinds.iter().filter(|&&k| k).count()
     }
@@ -534,7 +788,7 @@ impl Forest {
         self.pictures.destroy(gpu);
         self.builder.destroy(gpu);
         unsafe { gpu.device.destroy_query_pool(self.queries, None) };
-        for b in [&mut self.records, &mut self.skeletons.buffer, &mut self.shapes.buffer, &mut self.scratch.buffer, &mut self.corners.buffer] {
+        for b in [&mut self.records, &mut self.memory, &mut self.shapes.buffer, &mut self.scratch.buffer, &mut self.corners.buffer] {
             gpu.destroy_buffer(b);
         }
         for r in &mut self.rough {

@@ -222,6 +222,28 @@ pub struct Grown<'a> {
     pub bark: Bark,
 }
 
+/// A grown plant kept in the processor's memory, so that it need not be grown again for other detail.
+pub struct Kept {
+    points: Vec<Point>,
+    limbs: Vec<Limb>,
+    sprays: Vec<Spray>,
+    leaves: Vec<Leaf>,
+    foliage: Foliage,
+    bark: Bark,
+}
+
+impl Kept {
+    pub fn new(grown: &Grown) -> Self {
+        Self { points: grown.points.to_vec(), limbs: grown.limbs.to_vec(), sprays: grown.sprays.to_vec(), leaves: grown.leaves.to_vec(), foliage: grown.foliage, bark: grown.bark }
+    }
+    pub fn grown(&self) -> Grown<'_> {
+        Grown { points: &self.points, limbs: &self.limbs, sprays: &self.sprays, leaves: &self.leaves, foliage: self.foliage, bark: self.bark }
+    }
+    pub fn bytes(&self) -> usize {
+        std::mem::size_of_val(&self.points[..]) + std::mem::size_of_val(&self.limbs[..]) + std::mem::size_of_val(&self.sprays[..]) + std::mem::size_of_val(&self.leaves[..])
+    }
+}
+
 /// Grows one tree after the other in the same memory.
 pub struct Grower(*mut RawSkeleton);
 unsafe impl Send for Grower {}

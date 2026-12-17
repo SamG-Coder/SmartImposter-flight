@@ -3,7 +3,8 @@
 //! draw it.
 
 use super::pictures::Pictures;
-use super::treegen::{Foliage, Grown, Leaf, Limb};
+use super::merge::TreeRecord;
+use super::treegen::Foliage;
 use crate::gpu::{color_range, Buffer, Gpu, Image};
 use anyhow::{Context, Result};
 use ash::vk;
@@ -21,46 +22,6 @@ macro_rules! spv {
     ($name:literal) => {
         include_bytes!(concat!(env!("OUT_DIR"), "/", $name, ".spv"))
     };
-}
-
-/// `LiveTree` in live.glsl.
-#[repr(C)]
-#[derive(Clone, Copy, Pod, Zeroable)]
-pub struct TreeRecord {
-    pub points: u64,
-    pub spots: u64,
-    pub limbs: u64,
-    pub pieces: u64,
-    pub sprays: u64,
-    pub slots: u64,
-    pub leaves: u64,
-    pub point_count: u32,
-    pub piece_count: u32,
-    /// Leaves that stand in sprays, then those that do not.
-    pub spray_leaves: u32,
-    pub leaf_count: u32,
-    pub young: [f32; 3],
-    pub transition: f32,
-    pub look: u32,
-    pub leaf_scale: f32,
-    pub columns: u32,
-    pub pad: u32,
-    pub foliage: Foliage,
-}
-
-/// How much of a tree is handed over.
-#[derive(Clone, Copy, PartialEq, Debug)]
-pub struct Detail {
-    /// Only every so many leaves stand, and those are larger for it.
-    pub leaf_step: u32,
-    /// Corners across a leaf: 3 fold in the middle, 2 are flat.
-    pub columns: u32,
-    /// Limbs whose foot is thinner than this (m) are left out.
-    pub thinnest: f32,
-}
-
-impl Detail {
-    pub const FULL: Self = Self { leaf_step: 1, columns: 3, thinnest: 0.0 };
 }
 
 /// `LiveBake` in live.glsl.
@@ -100,135 +61,25 @@ struct ResolvePush {
     fine: i32,
 }
 
-/// The leaves that stand at this detail: those in sprays, then the others.
-fn standing(grown: &Grown, detail: Detail) -> (usize, usize) {
-    let sprays: u32 = grown.sprays.iter().map(|s| s.leaf_count).sum();
-    (sprays.div_ceil(detail.leaf_step) as usize, (grown.leaves.len() as u32).div_ceil(detail.leaf_step) as usize)
-}
-
-fn is_seen(limb: &Limb, grown: &Grown, detail: Detail) -> bool {
-    grown.points[limb.first_point as usize].radius >= detail.thinnest
-}
-
-/// How many bytes `pack` will write.
-pub fn packed_size(grown: &Grown, detail: Detail) -> usize {
-    let (sprays, others) = standing(grown, detail);
-    let pieces: usize = grown.limbs.iter().filter(|l| is_seen(l, grown, detail)).map(|l| l.point_count as usize - 1).sum();
-    std::mem::size_of_val(grown.points)
-        + grown.points.len() * 4
-        + std::mem::size_of_val(grown.limbs)
-        + pieces * 4
-        + std::mem::size_of_val(grown.sprays)
-        + sprays * 4
-        + others * std::mem::size_of::<Leaf>()
-}
-
-/// Writes a skeleton as the shaders read it. `to` may be memory of the graphics card: it is only written, from front to
-/// back. Returns a record whose addresses count from the start of `to`.
-pub fn pack(grown: &Grown, look: u32, detail: Detail, to: &mut [u8]) -> TreeRecord {
-    let mut at = 0;
-    let mut put = |bytes: &[u8]| {
-        to[at..at + bytes.len()].copy_from_slice(bytes);
-        at += bytes.len();
-        at as u64
-    };
-    let mut line: Vec<u32> = Vec::with_capacity(4096);
-    let spots = put(bytemuck::cast_slice(grown.points));
-    for (i, limb) in grown.limbs.iter().enumerate() {
-        let points = &grown.points[limb.first_point as usize..][..limb.point_count as usize];
-        let mut length = 0.0;
-        for (k, p) in points.iter().enumerate() {
-            if k > 0 {
-                length += Vec3::from(p.at).distance(points[k - 1].at.into());
-            }
-            let share = if k + 1 == points.len() { 65535 } else { (length / limb.length.max(1e-6) * 65535.0).min(65535.0) as u32 };
-            line.push((i as u32) << 16 | share);
-        }
-    }
-    assert_eq!(line.len(), grown.points.len(), "every point belongs to one limb, in order");
-    let limbs = put(bytemuck::cast_slice(&line));
-    let pieces = put(bytemuck::cast_slice(grown.limbs));
-    line.clear();
-    for limb in grown.limbs.iter().filter(|l| is_seen(l, grown, detail)) {
-        line.extend(limb.first_point..limb.first_point + limb.point_count - 1);
-    }
-    let piece_count = line.len() as u32;
-    let sprays = put(bytemuck::cast_slice(&line));
-    let slots = put(bytemuck::cast_slice(grown.sprays));
-    line.clear();
-    // Every so many leaves, counted through all sprays: fewer are always some of those that stood before.
-    let mut skip = 0;
-    for (i, spray) in grown.sprays.iter().enumerate() {
-        let mut leaf = skip;
-        while leaf < spray.leaf_count {
-            line.push((i as u32) << 16 | leaf);
-            leaf += detail.leaf_step;
-        }
-        skip = leaf - spray.leaf_count;
-    }
-    let spray_leaves = line.len() as u32;
-    let leaves = put(bytemuck::cast_slice(&line));
-    let mut leaf_count = 0;
-    for leaf in grown.leaves.iter().step_by(detail.leaf_step as usize) {
-        put(bytemuck::bytes_of(leaf));
-        leaf_count += 1;
-    }
-    TreeRecord {
-        points: 0,
-        spots,
-        limbs,
-        pieces,
-        sprays,
-        slots,
-        leaves,
-        point_count: grown.points.len() as u32,
-        piece_count,
-        spray_leaves,
-        leaf_count,
-        young: grown.bark.young,
-        transition: grown.bark.transition,
-        look,
-        leaf_scale: (detail.leaf_step as f32).sqrt(),
-        columns: detail.columns,
-        pad: 0,
-        foliage: grown.foliage,
-    }
-}
-
-impl TreeRecord {
-    /// Makes the addresses count from where the skeleton has been put.
-    pub fn at(mut self, address: u64) -> Self {
-        for place in [&mut self.points, &mut self.spots, &mut self.limbs, &mut self.pieces, &mut self.sprays, &mut self.slots, &mut self.leaves] {
-            *place += address;
-        }
-        self
-    }
-    /// All leaves that stand.
-    pub fn cards(&self) -> u32 {
-        self.spray_leaves + self.leaf_count
-    }
-    pub fn centre(&self) -> Vec3 {
-        (Vec3::from(self.foliage.box_min) + Vec3::from(self.foliage.box_max)) * 0.5
-    }
-    /// Half the size of its box.
-    pub fn half_size(&self) -> Vec3 {
-        (Vec3::from(self.foliage.box_max) - Vec3::from(self.foliage.box_min)) * 0.5
-    }
+/// The middle of a plant's box, and half its size.
+fn middle(foliage: &Foliage) -> (Vec3, Vec3) {
+    let (low, high) = (Vec3::from(foliage.box_min), Vec3::from(foliage.box_max));
+    ((low + high) * 0.5, (high - low) * 0.5)
 }
 
 impl BakeRecord {
-    /// The picture of a tree for rays that come from direction `toward`, `height` texels high.
-    pub fn new(tree: &TreeRecord, number: u32, toward: Vec3, height: u32) -> (Self, [u32; 2]) {
+    /// The picture of a plant for rays that come from direction `toward`, `height` texels high.
+    pub fn new(foliage: &Foliage, number: u32, toward: Vec3, height: u32) -> (Self, [u32; 2]) {
         let up = if toward.y.abs() > 0.999 { Vec3::NEG_Z } else { Vec3::Y };
         let right = up.cross(toward).normalize();
         let up = toward.cross(right);
-        let h = tree.half_size();
+        let (centre, h) = middle(foliage);
         let along = |axis: Vec3| h.x * axis.x.abs() + h.y * axis.y.abs() + h.z * axis.z.abs();
         // a texel of air around it, for filtering
         let half_height = along(up) * (1.0 + 2.0 / height as f32);
         let texel = 2.0 * half_height / height as f32;
         let width = ((2.0 * along(right) / texel).ceil() as u32 + 2).next_multiple_of(8).min(4 * height);
-        let leaf = tree.foliage.length * tree.foliage.half_width.max(0.2) * 2.0 / texel;
+        let leaf = foliage.length * foliage.half_width.max(0.2) * 2.0 / texel;
         // leaves below a texel only cost time: fewer and larger ones cover as much
         let leaf_step = (1.4 / leaf.max(0.02)).powi(2).clamp(1.0, 64.0) as u32;
         let record = Self {
@@ -238,7 +89,7 @@ impl BakeRecord {
             half_height,
             toward: toward.into(),
             radius: h.length(),
-            centre: tree.centre().into(),
+            centre: centre.into(),
             tree: number,
             rect: [0.0; 4],
             leaf_step,

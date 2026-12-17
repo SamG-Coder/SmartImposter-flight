@@ -57,25 +57,71 @@ layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Lim
 layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Sprays { TgSpray v[]; };
 layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Slots { uint v[]; };
 layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Leaves { TgLeaf v[]; };
+layout(buffer_reference, scalar, buffer_reference_align = 8) readonly buffer Compact { uvec2 v[]; };
 
-struct LiveTree {
-    Points points;
-    Slots spots;   // for every point its limb (upper half) and how far along it, 65535 at the end
-    Limbs limbs;
-    Slots pieces;  // for every piece of a limb the point where it begins
-    Sprays sprays;
-    Slots slots;  // for every leaf its spray (16 bits), its quarter of the picture (2) and its number there (14)
-    Leaves leaves;
-    uint point_count, piece_count, spray_leaves, leaf_count;
+// What the plants of a block (live/merge.rs) do not share.
+struct LiveKind {
+    TgFoliage foliage;
     vec3 young;        // the colour of young bark, as a factor
     float transition;  // from this share of the height on all bark is young
+    vec3 origin;       // its foot in the block
     uint look;         // its pictures
     float leaf_scale;  // leaves are larger where they stand for several
-    uint columns;      // corners across a leaf
-    uint pad;
-    TgFoliage foliage;
+    uint pad0, pad1, pad2;
+};
+layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Kinds { LiveKind v[]; };
+
+// One tree from close by, or a grove of them. The first part stays as long as the plants stand, the second only
+// until they are built, where `compact` holds eight bytes of every leaf instead.
+struct LiveTree {
+    Points points;
+    Slots spots;   // for every point its limb (from bit 12) and how far along it (12 bits), 4095 at its end
+    Limbs limbs;   // `level`: the plant in its upper bits
+    Slots pieces;  // for every piece of a limb the point where it begins
+    Kinds kinds;
+    Compact compact;
+    Points shoots; // where the leaves stand
+    Sprays sprays; // `point_count`: the plant in its upper bits
+    Slots slots;   // for every leaf its spray (from bit 12), its quarter of the picture (2 bits) and its number there (10)
+    Leaves leaves; // those not in sprays: the plant in `pad0`
+    uint point_count, piece_count, spray_leaves, leaf_count;
+    uint columns, kind_count, pad0, pad1;
 };
 layout(buffer_reference, scalar, buffer_reference_align = 8) readonly buffer Trees { LiveTree v[]; };
+
+uint sprayOf(uint slot) { return slot >> 12; }
+uint tileOf(uint slot) { return (slot >> 10) & 3u; }
+uint leafOf(uint slot) { return slot & 1023u; }
+uint plantOf(uint packed) { return packed >> 8; }
+uint limbOf(uint spot) { return spot >> 12; }
+float alongOf(uint spot) { return float(spot & 4095u) / 4095.0; }
+TgSpray sprayAt(LiveTree t, uint slot, out uint plant) {
+    TgSpray s = t.sprays.v[sprayOf(slot)];
+    plant = plantOf(s.point_count);
+    s.point_count &= 255u;
+    return s;
+}
+
+// Eight bytes of a leaf: its normal, its colour as a factor for the picture, its quarter and its plant.
+uvec2 packLeaf(vec3 n, vec3 colour, uint tile, uint plant) {
+    n /= abs(n.x) + abs(n.y) + abs(n.z);
+    vec2 p = n.z >= 0.0 ? n.xy : (1.0 - abs(n.yx)) * vec2(n.x >= 0.0 ? 1.0 : -1.0, n.y >= 0.0 ? 1.0 : -1.0);
+    uvec2 q = uvec2(round(clamp(p * 0.5 + 0.5, 0.0, 1.0) * 65535.0));
+    uvec3 c = uvec3(round(sqrt(clamp(colour / 4.4, 0.0, 1.0)) * vec3(127.0, 127.0, 63.0)));
+    return uvec2(q.x | q.y << 16, c.r | c.g << 7 | c.b << 14 | tile << 20 | plant << 22);
+}
+vec3 leafNormal(uvec2 l) {
+    vec2 p = vec2(l.x & 65535u, l.x >> 16) / 65535.0 * 2.0 - 1.0;
+    vec3 n = vec3(p, 1.0 - abs(p.x) - abs(p.y));
+    if (n.z < 0.0) n.xy = (1.0 - abs(n.yx)) * vec2(n.x >= 0.0 ? 1.0 : -1.0, n.y >= 0.0 ? 1.0 : -1.0);
+    return normalize(n);
+}
+vec3 leafColour(uvec2 l) {
+    vec3 c = vec3(l.y & 127u, (l.y >> 7) & 127u, (l.y >> 14) & 63u) / vec3(127.0, 127.0, 63.0);
+    return c * c * 4.4;
+}
+uint leafTile(uvec2 l) { return (l.y >> 20) & 3u; }
+uint leafPlant(uvec2 l) { return l.y >> 22; }
 
 // One picture of one tree, seen along parallel rays.
 struct LiveBake {
@@ -126,10 +172,11 @@ void place(LiveBake b, vec3 at) {
 #endif
 
 // The factor for the picture of bark: `t` along the limb, `y` up the tree.
-vec3 barkTint(LiveTree t, TgLimb limb, float along, float y) {
-    float upper = t.transition < 1.0 ? smoothstep(t.transition - 0.052, t.transition + 0.074, y / t.foliage.height) : 0.0;
-    float end = limb.young, foot = limb.level == 4u ? 0.0 : end * float(limb.level) / float(limb.level + 1u);
-    float youth = max(upper, limb.level == 4u ? 0.0 : mix(foot, end, along));
-    return 1.0 + (t.young - 1.0) * youth * (upper > 0.001 ? 1.0 : 0.38);
+vec3 barkTint(LiveKind k, TgLimb limb, float along, float y) {
+    uint level = limb.level & 255u;
+    float upper = k.transition < 1.0 ? smoothstep(k.transition - 0.052, k.transition + 0.074, (y - k.origin.y) / k.foliage.height) : 0.0;
+    float end = limb.young, foot = level == 4u ? 0.0 : end * float(level) / float(level + 1u);
+    float youth = max(upper, level == 4u ? 0.0 : mix(foot, end, along));
+    return 1.0 + (k.young - 1.0) * youth * (upper > 0.001 ? 1.0 : 0.38);
 }
 #endif

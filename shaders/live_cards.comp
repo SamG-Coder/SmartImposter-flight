@@ -2,15 +2,18 @@
 #extension GL_GOOGLE_include_directive : require
 #define LIVE_NO_PUSH
 #include "live.glsl"
-// Writes the corners of a tree's leaves, from which the card builds its geometry. They are gone after that: whoever
-// meets a leaf works out its normal, colour and place in the picture from the same spray.
+// Writes the corners of the leaves of a tree or grove, from which the card builds its geometry, and the number of the mask
+// of every triangle (masks.rs). They are gone after that. Leaves of whole trees are worked out anew where a ray meets
+// them; those of groves keep eight bytes each.
 Points points;
 #define TG_POINT(i) points.v[i].at
+#define TG_LIGHT(s, t) 1.0
 #include "leaves.glsl"
 layout(local_size_x = 64) in;
 
 layout(buffer_reference, scalar, buffer_reference_align = 4) writeonly buffer Corners { vec3 v[]; };
-layout(buffer_reference, scalar, buffer_reference_align = 4) buffer Tiles { uint v[]; };
+layout(buffer_reference, scalar, buffer_reference_align = 4) buffer Words { uint v[]; };
+layout(buffer_reference, scalar, buffer_reference_align = 8) writeonly buffer Packed { uvec2 v[]; };
 layout(push_constant, scalar) uniform Cards {
     Trees trees;
     Corners corners;
@@ -22,16 +25,18 @@ void main() {
     LiveTree t = cs.trees.v[cs.tree];
     uint n = gl_GlobalInvocationID.x;
     if (n >= t.spray_leaves + t.leaf_count) return;
-    points = t.points;
+    points = t.shoots;
     TgPlacedLeaf leaf;
-    bool single = n >= t.spray_leaves;
-    if (!single) {
+    uint plant;
+    if (n < t.spray_leaves) {
         uint slot = t.slots.v[n];
-        leaf = tgLeaf(t.foliage, t.sprays.v[slot >> 16], slot & 0x3FFFu);
+        TgSpray s = sprayAt(t, slot, plant);
+        leaf = tgLeaf(t.kinds.v[plant].foliage, s, leafOf(slot));
         // Rays ask for the picture far more often than for anything else.
-        Tiles(uint64_t(t.slots)).v[n] = (slot & 0xFFFF3FFFu) | leaf.tile << 14;
+        Words(uint64_t(t.slots)).v[n] = (slot & ~(3u << 10)) | leaf.tile << 10;
     } else {
         TgLeaf own = t.leaves.v[n - t.spray_leaves];
+        plant = floatBitsToUint(own.pad0);
         leaf.base = own.base;
         leaf.size = own.size;
         leaf.direction = own.direction;
@@ -39,15 +44,18 @@ void main() {
         leaf.side = own.side;
         leaf.normal = own.normal;
         leaf.tile = own.tile;
+        leaf.colour = own.colour;
     }
-    // Which mask each triangle of the card has (masks.rs): they lie behind the corners of all cards.
-    uint triangles = (t.columns - 1u) * 2u;
-    Tiles masks = Tiles(uint64_t(cs.corners) + uint64_t((t.spray_leaves + t.leaf_count) * t.columns * 2u) * 12ul);
-    for (uint k = 0u; k < triangles; k++) masks.v[n * triangles + k] = (t.look * 4u + leaf.tile) * 6u + (t.columns == 2u ? k : 2u + k);
-    leaf.size *= t.leaf_scale;
+    LiveKind k = t.kinds.v[plant];
+    leaf.size *= k.leaf_scale;
+    bool single = n >= t.spray_leaves;
     for (uint c = 0u; c < t.columns * 2u; c++) {
         float x = float(c % t.columns) * 2.0 / float(t.columns - 1u) - 1.0, y = float(c / t.columns);
         cs.corners.v[n * t.columns * 2u + c] =
-            single ? leaf.base + leaf.direction * (leaf.size * y) + leaf.side * (leaf.size * leaf.halfWidth * x) : tgCorner(t.foliage, leaf, x, y);
+            single ? leaf.base + leaf.direction * (leaf.size * y) + leaf.side * (leaf.size * leaf.halfWidth * x) : tgCorner(k.foliage, leaf, x, y);
     }
+    uint triangles = (t.columns - 1u) * 2u, cards = t.spray_leaves + t.leaf_count;
+    Words masks = Words(uint64_t(cs.corners) + uint64_t(cards * t.columns * 2u) * 12ul);
+    for (uint j = 0u; j < triangles; j++) masks.v[n * triangles + j] = (k.look * 4u + leaf.tile) * 6u + (t.columns == 2u ? j : 2u + j);
+    if (uint64_t(t.compact) != 0ul) Packed(uint64_t(t.compact)).v[n] = packLeaf(normalize(cross(leaf.side, leaf.direction)), leaf.colour, leaf.tile, plant);
 }

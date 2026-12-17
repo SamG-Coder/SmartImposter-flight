@@ -116,17 +116,22 @@ impl Masks {
             .map(|i| vk::MicromapTriangleEXT { data_offset: i * BYTES as u32, subdivision_level: LEVEL as u16, format: vk::OpacityMicromapFormatEXT::TYPE_4_STATE.as_raw() as u16 })
             .collect();
         let bytes = unsafe { std::slice::from_raw_parts(triangles.as_ptr().cast::<u8>(), std::mem::size_of_val(&triangles[..])) };
+        // (both must begin at a multiple of 256 bytes)
         let input = vk::BufferUsageFlags::MICROMAP_BUILD_INPUT_READ_ONLY_EXT;
-        let mut data = gpu.upload_buffer(&data, input, "leaf masks")?;
-        let mut list = gpu.upload_buffer(bytes, input, "leaf mask list")?;
+        let list_at = data.len().next_multiple_of(256);
+        let mut both = gpu.create_buffer((list_at + bytes.len() + 256) as u64, input, MemoryLocation::CpuToGpu, "leaf masks")?;
+        let shift = (both.addr.next_multiple_of(256) - both.addr) as usize;
+        both.mapped()[shift..shift + data.len()].copy_from_slice(&data);
+        both.mapped()[shift + list_at..shift + list_at + bytes.len()].copy_from_slice(bytes);
+        let (data_at, list_at) = (both.addr + shift as u64, both.addr + (shift + list_at) as u64);
         let usage = [usage(count)];
         let mut info = vk::MicromapBuildInfoEXT::default()
             .ty(vk::MicromapTypeEXT::OPACITY_MICROMAP)
             .flags(vk::BuildMicromapFlagsEXT::PREFER_FAST_TRACE)
             .mode(vk::BuildMicromapModeEXT::BUILD)
             .usage_counts(&usage)
-            .data(vk::DeviceOrHostAddressConstKHR { device_address: data.addr })
-            .triangle_array(vk::DeviceOrHostAddressConstKHR { device_address: list.addr })
+            .data(vk::DeviceOrHostAddressConstKHR { device_address: data_at })
+            .triangle_array(vk::DeviceOrHostAddressConstKHR { device_address: list_at })
             .triangle_array_stride(std::mem::size_of::<vk::MicromapTriangleEXT>() as u64);
         let mut sizes = vk::MicromapBuildSizesInfoEXT::default();
         let (call, device) = (gpu.mask_fn.fp(), gpu.device.handle());
@@ -149,7 +154,7 @@ impl Masks {
                 vk::AccessFlags2::MICROMAP_READ_EXT,
             );
         })?;
-        for b in [&mut data, &mut list, &mut scratch] {
+        for b in [&mut both, &mut scratch] {
             gpu.destroy_buffer(b);
         }
         Ok(Self { map, buffer })

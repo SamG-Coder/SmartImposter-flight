@@ -90,6 +90,9 @@ struct Args {
     live_bench: bool,
     /// `--live`: trees that grow ahead of the camera take the place of the scanned ones (live/forest.rs)
     live: Option<live::forest::Settings>,
+    /// `--live-fly <m/s>`: fly over it (live/flight.rs); `--live-from <0..6.28>`: from where on the way round
+    live_fly: f32,
+    live_from: f32,
     /// `--live-check`: do the shaders place leaves as TreeGen does (live/check.rs)? Then leave
     live_check: bool,
     /// `--park`: hills of lawn with groves and single trees (world.rs World::park), walked
@@ -193,6 +196,8 @@ fn parse_args() -> Args {
         gallery: false,
         live_bench: false,
         live: None,
+        live_fly: 0.0,
+        live_from: 0.0,
         live_check: false,
         park: false,
         walk: None,
@@ -435,6 +440,8 @@ fn parse_args() -> Args {
                 a.live.get_or_insert_with(Default::default);
                 i -= 1;
             }
+            "--live-fly" => a.live_fly = next.parse().unwrap_or(195.0),
+            "--live-from" => a.live_from = next.parse().unwrap_or(0.0),
             "--live-reach" => a.live.get_or_insert_with(Default::default).reach = next.parse().unwrap_or(700.0),
             "--live-leaf" => a.live.get_or_insert_with(Default::default).leaf_pixels = next.parse().unwrap_or(1.5),
             "--live-pictures" => a.live.get_or_insert_with(Default::default).picture_size = next.parse().unwrap_or(512),
@@ -549,6 +556,12 @@ struct State {
     path: flypath::FlyPath,
     fly_on: bool,
     fly_dist: f32,
+    flight: Option<live::flight::Flight>,
+    live_frames: u32,
+    /// time in Renderer::render, summed since the last line of the log
+    render_ms: f64,
+    /// the living forest's counts a second ago, for the log
+    live_then: (Instant, live::forest::Counts, f32),
     // manual fly-cam
     captured: bool,
     yaw_target: f32,
@@ -941,6 +954,10 @@ impl App {
             path: flypath::FlyPath::showcase(),
             fly_on: a.fly,
             fly_dist: a.fly_start,
+            live_frames: 0,
+            render_ms: 0.0,
+            flight: (a.live.is_some() && a.live_fly > 0.0).then(|| live::flight::Flight::new(a.live_fly, a.live_from)),
+            live_then: (Instant::now(), Default::default(), 0.0),
             captured: false,
             yaw_target: cam_yaw,
             pitch_target: cam_pitch,
@@ -1545,6 +1562,45 @@ impl App {
 
         if s.pilot.is_some() {
             // (--test-flight: the camera follows the aircraft, below)
+        } else if let Some(flight) = s.flight.as_mut() {
+            let live = s.r.live.as_ref().expect("a living forest");
+            // (the first trees grow before the flight begins)
+            let begun = flight.flown > 0.0 || live.is_complete();
+            let (pos, yaw, pitch) = flight.step(if begun { dt } else { 0.0 });
+            s.cam.pos = pos;
+            s.cam.yaw = yaw;
+            s.cam.pitch = pitch;
+            (s.yaw_target, s.pitch_target) = (yaw, pitch);
+            s.live_then.2 = s.live_then.2.max(raw_dt * 1000.0);
+            s.live_frames += 1;
+            if s.live_then.0.elapsed().as_secs_f32() >= 1.0 {
+                let (now, then, seconds) = (live.counts, s.live_then.1, s.live_then.0.elapsed().as_secs_f32());
+                println!(
+                    "main thread: render {:.1} of {:.1}, forest {:.1} + {:.1} ({:.1} {:.1} {:.1}) ms a frame | flown {:>5.0} m | new trees {:>6.0}/s | grown {:>6.0}/s | standing {:>5} | waiting {:>5} | kinds {:>3} | {:>5.2} M triangles, {:>4.2} M round pieces | skeletons {:>4} MB, shapes {:>4} MB | slowest frame {:>5.1} ms{}",
+                    s.render_ms / s.live_frames.max(1) as f64,
+                    seconds as f64 * 1000.0 / s.live_frames.max(1) as f64,
+                    (now.prepare_ms - then.prepare_ms) / s.live_frames.max(1) as f64,
+                    (now.update_ms - then.update_ms) / s.live_frames.max(1) as f64,
+                    (now.parts_ms[0] - then.parts_ms[0]) / s.live_frames.max(1) as f64,
+                    (now.parts_ms[1] - then.parts_ms[1]) / s.live_frames.max(1) as f64,
+                    (now.parts_ms[2] - then.parts_ms[2]) / s.live_frames.max(1) as f64,
+                    flight.flown,
+                    (now.new - then.new) as f32 / seconds,
+                    (now.grown - then.grown) as f32 / seconds,
+                    now.standing,
+                    now.waiting,
+                    live.kinds_seen(),
+                    now.triangles as f64 / 1e6,
+                    now.round_pieces as f64 / 1e6,
+                    now.skeleton_bytes >> 20,
+                    now.shape_bytes >> 20,
+                    s.live_then.2,
+                    if now.short_of_memory > then.short_of_memory { " | SHORT OF MEMORY" } else { "" }
+                );
+                s.live_then = (Instant::now(), now, 0.0);
+                s.live_frames = 0;
+                s.render_ms = 0.0;
+            }
         } else if s.fly_on {
             s.fly_dist += self.args.fly_speed * dt;
             let (pos, yaw, pitch) = s.path.camera(&s.r.world, s.fly_dist);
@@ -1981,7 +2037,9 @@ impl App {
             cr.hud = lines.clone();
             s.r.hud = Some(lines);
         }
+        let t_render = Instant::now();
         let (stats, mut img) = s.r.render(&g, s.cam.pos, s.lod, capture)?;
+        s.render_ms += t_render.elapsed().as_secs_f64() * 1000.0;
         // (a captured frame is the picture before the window's overlay: put the overlay on it too)
         if let (Some(px), Some(cr)) = (img.as_mut(), s.cine.as_ref().filter(|_| self.args.cine_hud)) {
             let (w, h) = s.r.extent();

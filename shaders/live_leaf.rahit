@@ -1,16 +1,29 @@
 #version 460
 #extension GL_GOOGLE_include_directive : require
-// Is there a leaf where the ray goes through its card?
+// Is there a leaf where the ray goes through its card? Asked only at the edges of leaves: the masks know the rest.
 #include "live_hit.glsl"
 hitAttributeEXT vec2 bary;
 
 void main() {
     uint id = gl_InstanceCustomIndexEXT;
     vec2 on;
-    uint n = cardOf(live[id].columns, on, bary), count = live[id].spray_leaves;
-    uint tile = n < count ? (live[id].slots.v[n] >> 14) & 3u : live[id].leaves.v[n - count].tile;
+    uint n = cardOf(live[id].columns, on, bary), count = live[id].spray_leaves, tile, plant;
+    if (uint64_t(live[id].compact) != 0ul) {
+        uvec2 packed = live[id].compact.v[n];
+        tile = leafTile(packed);
+        plant = leafPlant(packed);
+    } else if (n < count) {
+        uint slot = live[id].slots.v[n];
+        tile = tileOf(slot);
+        plant = plantOf(live[id].sprays.v[sprayOf(slot)].point_count);
+    } else {
+        TgLeaf own = live[id].leaves.v[n - count];
+        tile = own.tile;
+        plant = floatBitsToUint(own.pad0);
+    }
     float texels = float(textureSize(livePictures[LEAF], 0).x) * 0.5;
-    float size = live[id].foliage.leaf_length * live[id].leaf_scale;
+    float size = live[id].kinds.v[plant].foliage.leaf_length * live[id].kinds.v[plant].leaf_scale;
     float lod = clamp(log2(max(footprintAt(gl_HitTEXT) * texels / size, 1e-6)), 0.0, 8.0);
-    if (textureLod(livePictures[LEAF], vec3(tgPlaceInPicture(tile, on.x, on.y), float(live[id].look)), lod).a < 0.45) ignoreIntersectionEXT;
+    vec3 uv = vec3(tgPlaceInPicture(tile, on.x, on.y), float(live[id].kinds.v[plant].look));
+    if (textureLod(livePictures[LEAF], uv, lod).a < 0.45) ignoreIntersectionEXT;
 }

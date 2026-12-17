@@ -5,10 +5,12 @@
 pub mod bake;
 pub mod bench;
 pub mod check;
+pub mod flight;
 pub mod forest;
 pub mod geometry;
 pub mod land;
 pub mod masks;
+pub mod merge;
 pub mod nv;
 pub mod pictures;
 pub mod pool;
