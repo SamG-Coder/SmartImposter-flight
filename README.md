@@ -31,7 +31,8 @@ from TreeGen's own catalogue. So the same place always grows the same tree, and 
 TreeGen only works out where limbs run and where sprays of leaves begin. Its random numbers can be entered at any
 position, so a compute shader places every leaf on its own, exactly where TreeGen would: 45 million leaf corners on
 639 kinds of trees agree with TreeGen's own meshes to 0.0000022 of a tree's height (`--live-check`). Leaves are cut
-out of their pictures by opacity micromaps; shaders only look at the picture along a leaf's edge.
+out of their pictures by opacity micromaps, so shaders only look at the picture along a leaf's edge (not yet for the
+32 close-up trees, whose every leaf triangle still asks its picture).
 
 A far tree stands on the place where its real tree will grow, as tall and in the same tint, and is left out while that
 one stands. Its impostor is traced with the hit shaders that real trees have, so the two agree by construction:
