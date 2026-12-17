@@ -107,6 +107,11 @@ impl Arena {
     }
 }
 
+/// Copies what the processor has made into a buffer that the graphics card reads directly.
+pub fn fill(buffer: &mut Buffer, offset: usize, bytes: &[u8]) {
+    buffer.mapped()[offset..offset + bytes.len()].copy_from_slice(bytes);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -18,7 +18,7 @@ layout(set = 0, binding = 23, scalar) readonly buffer Plants { PlantRec plants[]
 
 void main() {
     PlantRec pr = plants[gl_InstanceCustomIndexEXT + gl_PrimitiveID];
-    uint vid = plantVariant(pr);
+    uint vid = plantVariant(pr, g.planet.w > 0.5);
     vec4 a = textureLod(albedoAtlas[nonuniformEXT(vid)], hit.uv, hit.lod);
     vec2 nxy = textureLod(normalAtlas[nonuniformEXT(vid)], hit.uv, hit.lod).rg;
     vec4 v = textureLod(visAtlas[nonuniformEXT(vid)], hit.uv, max(hit.lod - 1.0, 0.0));
@@ -33,7 +33,7 @@ void main() {
         uint tree = gl_InstanceCustomIndexEXT + gl_PrimitiveID;
         vec3 po = plantOrigin(pr);
         float wU = windSpeed(groundQ(gl_ObjectToWorldEXT * vec4(po, 1.0)));
-        vec3 lean = (transpose(Mw) / wsc) * (mat3(gl_WorldToObjectEXT) * fromGround(windLean(wU, plantSeed(pr) ^ (tree * 2654435761u), imps[plantVariant(pr)].bmax.y * wsc)));
+        vec3 lean = (transpose(Mw) / wsc) * (mat3(gl_WorldToObjectEXT) * fromGround(windLean(wU, plantSeed(pr) ^ (tree * 2654435761u), imps[plantVariant(pr, g.planet.w > 0.5)].bmax.y * wsc)));
         nP.y -= dot(lean.xz, nP.xz);
         // (and where this point of it was a frame ago: its lean then, its bough's place then;
         // the ray in the plant's space at rest, as impostor.rint has it)
@@ -41,10 +41,10 @@ void main() {
         vec3 oP = Mi * (gl_ObjectRayOriginEXT - po), dP = Mi * gl_ObjectRayDirectionEXT;
         oP -= lean * oP.y;
         dP -= lean * dP.y;
-        vec3 xA = windAim(oP, dP, imps[plantVariant(pr)].centerRadius.xyz) * wsc;
+        vec3 xA = windAim(oP, dP, imps[plantVariant(pr, g.planet.w > 0.5)].centerRadius.xyz) * wsc;
         float yHit = (oP.y + dP.y * gl_HitTEXT) * wsc; // the hit's height over the plant's foot, m
         uint wseed = plantSeed(pr) ^ (tree * 2654435761u);
-        float hgtW = imps[plantVariant(pr)].bmax.y * wsc;
+        float hgtW = imps[plantVariant(pr, g.planet.w > 0.5)].bmax.y * wsc;
         vec2 q0 = groundQ(gl_ObjectToWorldEXT * vec4(po, 1.0));
         float wU0 = windSpeedAt(q0, windRunPrev());
         vec2 dl = windLean(wU, wseed, hgtW) - windLeanAt(wU0, wseed, hgtW, windClockPrev());

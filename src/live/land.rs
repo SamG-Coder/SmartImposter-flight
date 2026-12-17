@@ -36,8 +36,6 @@ pub struct Land {
     pub species: Vec<String>,
     pub tree_kinds: usize,
     pub heights: Vec<f32>,
-    /// For trees from close by (live_mesh.glsl): 1 flowers in two quarters of the picture, 2 needles.
-    pub flags: Vec<u32>,
     pub woods: Vec<Wood>,
 }
 
@@ -76,16 +74,6 @@ impl Land {
         let tree_kinds = species.len();
         species.extend(species_of("shrub"));
         let heights = species.iter().map(|s| Ok(Recipe::new(s)?.number(c"height")? as f32)).collect::<Result<Vec<_>>>()?;
-        // (what the skeletons say of their leaves)
-        let mut grower = super::treegen::Grower::new()?;
-        let flags = species
-            .iter()
-            .map(|s| {
-                let f = grower.grow(&Recipe::new(s)?)?.foliage.flags;
-                let flowers = f & (super::treegen::FOLIAGE_BLOOM | super::treegen::FOLIAGE_OUTER_BLOOM | super::treegen::FOLIAGE_OWN_ORGANS | super::treegen::FOLIAGE_ORGANS) != 0;
-                Ok(flowers as u32 | ((f & super::treegen::FOLIAGE_NEEDLES != 0) as u32) << 1)
-            })
-            .collect::<Result<Vec<_>>>()?;
         let number: HashMap<&str, u16> = species.iter().enumerate().map(|(i, s)| (s.as_str(), i as u16)).collect();
         let mut woods = Vec::new();
         for line in include_str!("forests.txt").lines() {
@@ -95,7 +83,7 @@ impl Land {
             let trees = parts.by_ref().take_while(|&p| p != "|").map(find).collect::<Result<Vec<_>>>()?;
             woods.push(Wood { name, trees, shrubs: parts.map(find).collect::<Result<Vec<_>>>()? });
         }
-        Ok(Self { species, tree_kinds, heights, flags, woods })
+        Ok(Self { species, tree_kinds, heights, woods })
     }
 
     /// The wood that grows here, with ragged edges to its neighbours.
@@ -124,17 +112,7 @@ impl Land {
 
     /// The trees and bushes of a square of land.
     pub fn plant(&self, cell: (i32, i32)) -> Vec<Place> {
-        let mut places = Vec::new();
-        self.scatter(cell, SPACING, 0, &mut |p, h, wood| {
-            if share(mix(h + 2)) >= Self::density(p) {
-                return None;
-            }
-            // A few kinds of a wood are common, the others scattered.
-            let pick = share(mix(h + 3)).powf(1.5) * wood.trees.len() as f32;
-            let species = wood.trees[(pick as usize).min(wood.trees.len() - 1)];
-            // Tall trees need more room than the grid gives.
-            (share(mix(h + 4)) < (15.0 / self.heights[species as usize]).powi(2).clamp(0.22, 1.0)).then_some(species)
-        }, &mut places);
+        let mut places = self.plant_trees(cell);
         self.scatter(cell, 5.4, 70, &mut |p, h, wood| {
             // Bushes like the light at the edges of woods, and stand in groups.
             let trees = Self::density(p);
@@ -145,6 +123,22 @@ impl Land {
             // one kind to a group, mostly
             let which = noise(p / 31.0, 72) * 0.8 + share(mix(h + 3)) * 0.2;
             Some(wood.shrubs[(which * wood.shrubs.len() as f32) as usize % wood.shrubs.len()])
+        }, &mut places);
+        places
+    }
+
+    /// The trees alone of a square of land, the same as `plant` has them.
+    pub fn plant_trees(&self, cell: (i32, i32)) -> Vec<Place> {
+        let mut places = Vec::new();
+        self.scatter(cell, SPACING, 0, &mut |p, h, wood| {
+            if share(mix(h + 2)) >= Self::density(p) {
+                return None;
+            }
+            // A few kinds of a wood are common, the others scattered.
+            let pick = share(mix(h + 3)).powf(1.5) * wood.trees.len() as f32;
+            let species = wood.trees[(pick as usize).min(wood.trees.len() - 1)];
+            // Tall trees need more room than the grid gives.
+            (share(mix(h + 4)) < (15.0 / self.heights[species as usize]).powi(2).clamp(0.22, 1.0)).then_some(species)
         }, &mut places);
         places
     }

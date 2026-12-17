@@ -293,6 +293,17 @@ vec3 terrainAlbedo(vec3 p, vec3 n) {
     return c * (0.85 + 0.3 * n3);
 }
 
+// The ground of the living forest (src/live; Globals.extra.y < 0): a meadow in this renderer's own grass colour (the
+// lawn's 0.050, 0.085, 0.022), with the paler, drier patches of TreeGen's "meadow" (tips #bacc61).
+vec3 livingGround(vec3 p, vec3 n) {
+    float wide = vnoise(p.xz * 0.011), patches = vnoise(p.xz * 0.07 + 31.0), fine = vnoise(p.xz * 0.8);
+    vec3 green = vec3(0.044, 0.075, 0.020), tips = vec3(0.066, 0.078, 0.026);
+    float dry = smoothstep(0.45, 0.8, wide * 0.6 + patches * 0.4);
+    vec3 c = mix(green, tips, 0.25 + 0.5 * dry) * (0.82 + 0.3 * fine) * mix(0.85, 1.1, patches);
+    // bare earth where it is steep
+    return mix(c, vec3(0.075, 0.058, 0.040), smoothstep(0.3, 0.55, 1.0 - n.y));
+}
+
 // One exact 24-bit integer per vertex (world.rs pack_bank_flow).
 // Decode before barycentric interpolation so slow currents stay continuous.
 vec3 bankFlow(float packed) {
@@ -409,7 +420,7 @@ void main() {
         // (without the ground scans: grass wherever it is not steep)
         float lawnAmt = 1.0 - smoothstep(0.1, 0.3, 1.0 - n.y);
         if ((layerMask & 15u) == 15u && spread > 0.0) groundMaterial(wp, n, gl_HitTEXT * spread, layerMask, riv.y, albedo, ao, lawnAmt);
-        else albedo = terrainAlbedo(wp, n);
+        else albedo = g.extra.y < 0.0 ? livingGround(wp, n) : terrainAlbedo(wp, n);
         if (riv.x > 0.01) {
             // The mesh is at the free surface. Shade the bed material under
             // it and pass the current through the water tangent payload.

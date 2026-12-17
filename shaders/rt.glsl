@@ -42,7 +42,8 @@ uint instSeed(uint ci) { return ci >> 11; }
 struct PlantRec { vec4 r0; vec4 r1; vec4 r2; uint data; };
 mat3 plantMatrix(PlantRec p) { return transpose(mat3(p.r0.xyz, p.r1.xyz, p.r2.xyz)); }
 vec3 plantOrigin(PlantRec p) { return vec3(p.r0.w, p.r1.w, p.r2.w); }
-uint plantVariant(PlantRec p) { return p.data & 0xFFu; }
+// (8 bits; outside globe mode 3 more, where that keeps plantThin: the kinds of the living forest, src/live/far.rs)
+uint plantVariant(PlantRec p, bool globe) { return (p.data & 0xFFu) | (globe ? 0u : ((p.data >> 25) & 7u) << 8); }
 uint plantSeed(PlantRec p) { return (p.data >> 8) & 0x1FFFu; }
 // How dry the plant's biome is, 0..1 (forest.rs dryness): dusty, sun-bleached foliage.
 float plantDry(PlantRec p) { return float((p.data >> 21) & 15u) / 15.0; }

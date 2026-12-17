@@ -11,7 +11,11 @@ struct LiveMesh {
     uint first[3];          // the first triangle of wood, of cut-out leaves, of modelled leaves
     uint look;              // its pictures
     uint flags;             // 1: flowers in two quarters of the picture, 2: needles
-    uint pad;
+    uint vertices;
+    vec3 gain;              // as in LiveKind
+    uint seed;
+    vec3 trans;
+    uint pad0, pad1, pad2;
 };
 layout(set = 0, binding = 44, scalar) readonly buffer LiveMeshes { LiveMesh meshes[]; };
 

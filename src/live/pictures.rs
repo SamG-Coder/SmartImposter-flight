@@ -15,6 +15,8 @@ pub struct Pictures {
     pub images: [Image; 4],
     pub masks: Masks,
     pub size: u32,
+    /// The mean colour (linear) of the leaves of every kind.
+    pub means: Vec<[f32; 3]>,
 }
 
 const FORMATS: [vk::Format; 4] = [vk::Format::BC7_SRGB_BLOCK, vk::Format::BC5_UNORM_BLOCK, vk::Format::BC7_SRGB_BLOCK, vk::Format::BC5_UNORM_BLOCK];
@@ -23,7 +25,7 @@ impl Pictures {
     pub fn new(gpu: &Gpu, species: &[String], size: u32) -> Result<Self> {
         let mips = size.ilog2() - 1; // blocks are four texels wide
         let usage = vk::ImageUsageFlags::SAMPLED | vk::ImageUsageFlags::TRANSFER_DST;
-        let make = |i: usize| super::bake::create_array(gpu, size, mips, species.len() as u32, FORMATS[i], usage, "live pictures");
+        let make = |i: usize| create_array(gpu, size, mips, species.len() as u32, FORMATS[i], usage, "live pictures");
         let images = [make(0)?, make(1)?, make(2)?, make(3)?];
         let turn = |old, new, from, to| {
             gpu.one_time(|cb| {
@@ -49,12 +51,14 @@ impl Pictures {
         const BATCH: usize = 32;
         let mut staging = gpu.create_buffer(each * 4 * BATCH as u64, vk::BufferUsageFlags::TRANSFER_SRC, MemoryLocation::CpuToGpu, "live pictures staging")?;
         let mut cuts = Vec::new();
+        let mut means = Vec::new();
         for (b, names) in species.chunks(BATCH).enumerate() {
             let painted = on_all_cores(names.len(), || (), |_, i| blocks(&names[i], size, mips)).into_iter().collect::<Result<Vec<_>>>()?;
             let mut copies: [Vec<vk::BufferImageCopy>; 4] = Default::default();
             let mut at = 0;
-            for (i, (pictures, mask)) in painted.into_iter().enumerate() {
+            for (i, (pictures, mask, mean)) in painted.into_iter().enumerate() {
                 cuts.push(mask);
+                means.push(mean);
                 for (copies, levels) in copies.iter_mut().zip(&pictures) {
                     for (mip, bytes) in levels.iter().enumerate() {
                         staging.mapped()[at..at + bytes.len()].copy_from_slice(bytes);
@@ -82,7 +86,7 @@ impl Pictures {
         }
         gpu.destroy_buffer(&mut staging);
         turn(vk::ImageLayout::TRANSFER_DST_OPTIMAL, vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL, vk::AccessFlags2::TRANSFER_WRITE, vk::AccessFlags2::SHADER_READ)?;
-        Ok(Self { images, masks: Masks::new(gpu, &cuts)?, size })
+        Ok(Self { images, masks: Masks::new(gpu, &cuts)?, size, means })
     }
 
     pub fn destroy(&mut self, gpu: &Gpu) {
@@ -93,20 +97,27 @@ impl Pictures {
     }
 }
 
-/// All four pictures of a kind of tree, compressed, with their smaller copies, and the masks of its leaves.
-fn blocks(species: &str, size: u32, mips: u32) -> Result<([Vec<Vec<u8>>; 4], Vec<u8>)> {
+/// The four pictures of a kind, compressed, with their smaller copies; the masks of its leaves; and their mean colour.
+type Blocks = ([Vec<Vec<u8>>; 4], Vec<u8>, [f32; 3]);
+
+fn blocks(species: &str, size: u32, mips: u32) -> Result<Blocks> {
     const RESOLUTION: &CStr = c"resolution";
     let mut recipe = Recipe::new(species)?;
     recipe.set(RESOLUTION, size as f64)?;
     let [bark, leaf] = paint(&recipe)?;
-    // Hollows of the bark hold less light than rays of this length find.
+    // Bark covers all of its picture: alpha holds how open its hollows lie (pl.ao in live_limb.rchit).
     let mut colour = bark.colour;
     for (texel, orm) in colour.levels[0].chunks_mut(4).zip(bark.orm.levels[0].chunks(4)) {
-        for c in &mut texel[..3] {
-            *c = (*c as f32 * (orm[0] as f32 / 255.0).sqrt()) as u8;
-        }
+        texel[3] = orm[0];
     }
     colour.levels.truncate(1);
+    let linear = |v: u8| (v as f32 / 255.0).powf(2.2);
+    let (mut mean, mut count) = ([0f32; 3], 0f32);
+    for t in leaf.colour.levels[0].chunks(4).filter(|t| t[3] >= 128) {
+        (0..3).for_each(|c| mean[c] += linear(t[c]));
+        count += 1.0;
+    }
+    let mean = mean.map(|v| v / count.max(1.0));
     let mask = cut(&leaf.colour.levels[0], size as usize);
     // Leaves have nothing around them: what is there takes the colour and the normal of the nearest leaf, so that smaller
     // copies and filtering never mix them with it (bleed).
@@ -118,7 +129,7 @@ fn blocks(species: &str, size: u32, mips: u32) -> Result<([Vec<Vec<u8>>; 4], Vec
             Some(own) => own.clone(),
             None => {
                 let finer = std::mem::take(&mut level);
-                let mut smaller = super::bake::halve(&finer, side * 2);
+                let mut smaller = halve(&finer, side * 2);
                 keep_coverage(&finer, &mut smaller);
                 smaller
             }
@@ -132,11 +143,11 @@ fn blocks(species: &str, size: u32, mips: u32) -> Result<([Vec<Vec<u8>>; 4], Vec
         }
         if leaf_normal.levels.len() <= mip {
             let finer = leaf_normal.levels[mip - 1].clone();
-            leaf_normal.levels.push(super::bake::halve(&finer, side * 2));
+            leaf_normal.levels.push(halve(&finer, side * 2));
         }
         fill_around(&mut leaf_normal.levels[mip], &alpha, side);
     }
-    Ok(([shrink(colour, mips, false), shrink(bark.normal, mips, true), shrink(leaf_colour, mips, false), shrink(leaf_normal, mips, true)], mask))
+    Ok(([shrink(colour, mips, false), shrink(bark.normal, mips, true), shrink(leaf_colour, mips, false), shrink(leaf_normal, mips, true)], mask, mean))
 }
 
 /// Gives texels where `alpha` says there is no leaf the colour of the leaves around them, from near to far (pull-push:
@@ -224,7 +235,7 @@ fn shrink(picture: Picture, mips: u32, is_normal: bool) -> Vec<Vec<u8>> {
             let side = picture.size >> mip;
             level = match picture.levels.get(mip as usize) {
                 Some(own) => own.clone(),
-                None => super::bake::halve(&level, side as usize * 2),
+                None => halve(&level, side as usize * 2),
             };
             if is_normal {
                 crate::bc7::encode_channels(side, side, &level, &[0, 1])
@@ -233,6 +244,60 @@ fn shrink(picture: Picture, mips: u32, is_normal: bool) -> Vec<Vec<u8>> {
             }
         })
         .collect()
+}
+
+/// An image with layers, which `Gpu::create_image` has not.
+fn create_array(gpu: &Gpu, side: u32, mips: u32, layers: u32, format: vk::Format, usage: vk::ImageUsageFlags, name: &str) -> Result<Image> {
+    let d = &gpu.device;
+    unsafe {
+        let raw = d.create_image(
+            &vk::ImageCreateInfo::default()
+                .image_type(vk::ImageType::TYPE_2D)
+                .format(format)
+                .extent(vk::Extent3D { width: side, height: side, depth: 1 })
+                .mip_levels(mips)
+                .array_layers(layers)
+                .samples(vk::SampleCountFlags::TYPE_1)
+                .tiling(vk::ImageTiling::OPTIMAL)
+                .usage(usage)
+                .sharing_mode(vk::SharingMode::EXCLUSIVE),
+            None,
+        )?;
+        let alloc = gpu.allocator.lock().unwrap().allocate(&gpu_allocator::vulkan::AllocationCreateDesc {
+            name,
+            requirements: d.get_image_memory_requirements(raw),
+            location: MemoryLocation::GpuOnly,
+            linear: false,
+            allocation_scheme: gpu_allocator::vulkan::AllocationScheme::GpuAllocatorManaged,
+        })?;
+        d.bind_image_memory(raw, alloc.memory(), alloc.offset())?;
+        let is_depth = usage.contains(vk::ImageUsageFlags::DEPTH_STENCIL_ATTACHMENT);
+        let range = vk::ImageSubresourceRange {
+            aspect_mask: if is_depth { vk::ImageAspectFlags::DEPTH } else { vk::ImageAspectFlags::COLOR },
+            base_mip_level: 0,
+            level_count: mips,
+            base_array_layer: 0,
+            layer_count: layers,
+        };
+        let kind = if is_depth { vk::ImageViewType::TYPE_2D } else { vk::ImageViewType::TYPE_2D_ARRAY };
+        let view = d.create_image_view(&vk::ImageViewCreateInfo::default().image(raw).view_type(kind).format(format).subresource_range(range), None)?;
+        Ok(Image { raw, alloc: Some(alloc), view, mip_views: Vec::new(), format, width: side, height: side })
+    }
+}
+
+/// Half as wide, by averaging. `n` is the width before.
+fn halve(texels: &[u8], n: usize) -> Vec<u8> {
+    let half = n / 2;
+    let mut out = Vec::with_capacity(half * half * 4);
+    for y in 0..half {
+        for x in 0..half {
+            for c in 0..4 {
+                let at = |dx: usize, dy: usize| texels[((2 * y + dy) * n + 2 * x + dx) * 4 + c] as u32;
+                out.push(((at(0, 0) + at(1, 0) + at(0, 1) + at(1, 1) + 2) / 4) as u8);
+            }
+        }
+    }
+    out
 }
 
 #[cfg(test)]

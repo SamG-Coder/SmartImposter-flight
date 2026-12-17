@@ -200,7 +200,7 @@ void main() {
     // that was not: crowns stretched into the sky.)
     mat3 Minv = transpose(mat3(M[0] / dot(M[0], M[0]), M[1] / dot(M[1], M[1]), M[2] / dot(M[2], M[2])));
     vec3 po = plantOrigin(pr);
-    uint vid = plantVariant(pr); // atlas slot = plant variant
+    uint vid = plantVariant(pr, g.planet.w > 0.5); // atlas slot = plant variant
     ImpostorInfo info = imps[vid];
     // Plant records are in the instance's space: world for the forest scene (identity instances),
     // tile-local for the globe (instances placed relative to the camera).

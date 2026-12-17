@@ -1,6 +1,5 @@
 #version 460
 #extension GL_GOOGLE_include_directive : require
-#define LIVE_NO_PUSH
 #include "live.glsl"
 // Writes the corners of the leaves of a tree or grove, from which the card builds its geometry, and the number of the mask
 // of every triangle (masks.rs). They are gone after that. Leaves of whole trees are worked out anew where a ray meets

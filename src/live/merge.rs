@@ -2,6 +2,7 @@
 //! What rays need for as long as the plants stand ("stay") is kept apart from what is only needed to lay out their
 //! leaves ("pass"), which is given back once they are built. Far away, every leaf is then eight bytes.
 
+use super::looks::Look;
 use super::treegen::{Bark, Foliage, Grown, Leaf, Limb, Point, Spray};
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
@@ -17,7 +18,19 @@ pub struct KindRecord {
     pub origin: [f32; 3],
     pub look: u32,
     pub leaf_scale: f32,
-    pub pad: [u32; 3],
+    /// How its leaves take the renderer's light (looks.rs), and the plant's own tint.
+    pub gain: [f32; 3],
+    pub seed: u32,
+    pub trans: [f32; 3],
+    pub pad: u32,
+}
+
+/// What a plant looks like: its pictures, its material, and its own tint (0: none).
+#[derive(Clone, Copy)]
+pub struct Dress {
+    pub pictures: u32,
+    pub look: Look,
+    pub seed: u32,
 }
 
 /// `LiveTree` in live.glsl. Addresses are counted from the start of the block's memory, until `at` is called.
@@ -136,7 +149,7 @@ impl Merge {
     }
 
     /// Adds a plant whose foot stands at `origin` in the block. Returns how many leaves of it stand.
-    pub fn add(&mut self, grown: &Grown, bark: Bark, origin: Vec3, look: u32, detail: Detail) -> u32 {
+    pub fn add(&mut self, grown: &Grown, bark: Bark, origin: Vec3, dress: Dress, detail: Detail) -> u32 {
         let kind = self.kinds.len() as u32;
         let leaves: u32 = grown.sprays.iter().map(|s| s.leaf_count).sum::<u32>() + grown.leaves.len() as u32;
         let step = detail.leaf_step(&grown.foliage, leaves);
@@ -144,7 +157,6 @@ impl Merge {
         let o = origin.to_array();
         let moved = |p: &Point| Point { at: [p.at[0] + o[0], p.at[1] + o[1], p.at[2] + o[2]], radius: p.radius };
         // Limbs that are seen: all of them, where their points are needed for the leaves as well.
-        let first_limb = self.limbs.len() as u32;
         let mut limb_of = vec![u32::MAX; grown.limbs.len()];
         let mut point_of = vec![u32::MAX; grown.limbs.len()];
         for (i, limb) in grown.limbs.iter().enumerate() {
@@ -173,9 +185,7 @@ impl Merge {
             }
             self.limbs.push(Limb { first_point: first, level: limb.level | kind << 8, ..*limb });
         }
-        let _ = first_limb;
         // Leaves: every `step`-th, counted through all sprays, so that fewer are always some of those that stood before.
-        let first_spray = self.sprays.len();
         let mut skip = 0;
         let mut standing = 0;
         for spray in grown.sprays {
@@ -203,7 +213,6 @@ impl Merge {
             }
             skip = leaf - spray.leaf_count;
         }
-        let _ = first_spray;
         for leaf in grown.leaves.iter().step_by(step as usize) {
             let mut leaf = *leaf;
             for k in 0..3 {
@@ -218,9 +227,12 @@ impl Merge {
             young: bark.young,
             transition: bark.transition,
             origin: o,
-            look,
+            look: dress.pictures,
             leaf_scale: (step as f32).sqrt(),
-            pad: [0; 3],
+            gain: dress.look.gain,
+            seed: dress.seed,
+            trans: dress.look.trans,
+            pad: 0,
         });
         standing
     }

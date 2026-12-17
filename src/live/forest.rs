@@ -5,11 +5,13 @@
 //! room for what comes. A square never shows two things at once: the new one takes over once it stands.
 
 use super::close::MeshRecord;
+use super::far::{tint, Far, Specimen};
 use super::geometry::{Builder, Job, Part};
 use super::land::{Land, Place, CELL};
-use super::merge::{Detail, Merge, TreeRecord};
+use super::looks::{looks, Look};
+use super::merge::{Detail, Dress, Merge, TreeRecord};
 use super::pictures::Pictures;
-use super::pool::{Arena, Pool, Span, Spans};
+use super::pool::{fill, Arena, Pool, Span, Spans};
 use super::treegen::{Grower, Kept, Plant, Recipe};
 use crate::accel::{create_accel_in, make_instance};
 use crate::gpu::{Buffer, Gpu};
@@ -162,7 +164,7 @@ struct Memory {
 unsafe impl Send for Memory {}
 
 impl Growers {
-    fn new(land: &Arc<Land>, memory: &Memory) -> Self {
+    fn new(land: &Arc<Land>, looks: &Arc<Vec<Look>>, memory: &Memory) -> Self {
         let queue = Arc::new((Mutex::new((Vec::<Task>::new(), false)), Condvar::new()));
         let (send, done) = std::sync::mpsc::channel();
         let keeper = Arc::new(Mutex::new(Keeper::default()));
@@ -170,8 +172,8 @@ impl Growers {
         let count = std::thread::available_parallelism().map_or(8, |n| n.get()).saturating_sub(2).max(1);
         let threads = (0..count)
             .map(|_| {
-                let (queue, send, land, memory, keeper) = (queue.clone(), send.clone(), land.clone(), memory.clone(), keeper.clone());
-                std::thread::spawn(move || grow_all(&queue, &send, &land, &memory, &keeper))
+                let (queue, send, land, looks, memory, keeper) = (queue.clone(), send.clone(), land.clone(), looks.clone(), memory.clone(), keeper.clone());
+                std::thread::spawn(move || grow_all(&queue, &send, &land, &looks, &memory, &keeper))
             })
             .collect();
         Self { keeper, queue, done, threads }
@@ -179,7 +181,7 @@ impl Growers {
 }
 
 /// Workers give way to the thread that makes the picture.
-fn give_way() {
+pub fn give_way() {
     #[cfg(windows)]
     {
         #[link(name = "kernel32")]
@@ -192,7 +194,11 @@ fn give_way() {
     }
 }
 
-fn grow_all(queue: &(Mutex<(Vec<Task>, bool)>, Condvar), send: &Sender<Grown>, land: &Land, memory: &Memory, keeper: &Mutex<Keeper>) {
+fn grow_all(queue: &(Mutex<(Vec<Task>, bool)>, Condvar), send: &Sender<Grown>, land: &Land, looks: &[Look], memory: &Memory, keeper: &Mutex<Keeper>) {
+    let dress = |place: &Place| {
+        let look = looks[place.species as usize];
+        Dress { pictures: place.species as u32, look, seed: tint(place.seed, &look) }
+    };
     give_way();
     let memory = memory.clone();
     let mut grower = Grower::new().expect("no memory for a skeleton");
@@ -226,8 +232,7 @@ fn grow_all(queue: &(Mutex<(Vec<Task>, bool)>, Condvar), send: &Sender<Grown>, l
             let stay = memory.spans.lock().unwrap().take(bytes as u64);
             let block = stay.map(|stay| {
                 let to = unsafe { std::slice::from_raw_parts_mut(memory.bytes.add(stay.offset as usize), bytes) };
-                let flags = land.flags[place.species as usize];
-                let record = super::close::write(&parts, place.species as u32, flags, to).at(memory.address + stay.offset);
+                let record = super::close::write(&parts, dress(&place), to).at(memory.address + stay.offset);
                 Block { stay, pass: None, record: Record::Mesh(record, triangles), sizes: None }
             });
             if send.send(Grown { owner: task.owner, form: task.form, origin: task.origin, block }).is_err() {
@@ -249,7 +254,7 @@ fn grow_all(queue: &(Mutex<(Vec<Task>, bool)>, Condvar), send: &Sender<Grown>, l
                 kept
             });
             let grown = kept.grown();
-            merge.add(&grown, grown.bark, place.foot - task.origin, place.species as u32, task.detail);
+            merge.add(&grown, grown.bark, place.foot - task.origin, dress(place), task.detail);
         }
         let (stay_size, pass_size) = merge.sizes();
         let spans = {
@@ -385,6 +390,11 @@ pub struct Forest {
     pub instances: Vec<vk::AccelerationStructureInstanceKHR>,
     pub counts: Counts,
     kinds: Vec<bool>,
+    /// Trees beyond the reach of real ones, to the horizon, and what their impostors are baked from (once).
+    pub far: Far,
+    pub specimens: Vec<Specimen>,
+    /// Squares whose real plants stand now.
+    real: std::collections::HashSet<Cell>,
 }
 
 impl Forest {
@@ -404,7 +414,7 @@ impl Forest {
         let storage = vk::BufferUsageFlags::STORAGE_BUFFER;
         let input = storage | vk::BufferUsageFlags::ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_KHR;
         let shape = vk::BufferUsageFlags::ACCELERATION_STRUCTURE_STORAGE_KHR;
-        const MEMORY: u64 = 3000 * MB;
+        const MEMORY: u64 = 2600 * MB;
         let mut memory = gpu.create_buffer(MEMORY, input, MemoryLocation::CpuToGpu, "live plants")?;
         let spans = Arc::new(Mutex::new(Spans::new(MEMORY)));
         let access = Memory { spans: spans.clone(), bytes: memory.mapped().as_mut_ptr(), address: memory.addr };
@@ -414,8 +424,14 @@ impl Forest {
             let info = vk::QueryPoolCreateInfo::default().query_type(vk::QueryType::ACCELERATION_STRUCTURE_COMPACTED_SIZE_KHR).query_count(2 * BUILDS as u32);
             gpu.device.create_query_pool(&info, None)?
         };
+        let looks = Arc::new(looks(&land.species, &pictures.means)?);
+        let specimens = super::far::specimens(&land, &looks)?;
+        let far = Far::new(gpu, &land, &specimens, &looks)?;
         Ok(Self {
-            growers: Growers::new(&land, &access),
+            far,
+            real: Default::default(),
+            specimens,
+            growers: Growers::new(&land, &looks, &access),
             kinds: vec![false; land.species.len()],
             land,
             settings,
@@ -429,9 +445,9 @@ impl Forest {
             builder,
             memory,
             spans,
-            shapes: Pool::new(gpu, 4000 * MB, shape, MemoryLocation::GpuOnly, "live shapes")?,
-            rough: [Arena::new(gpu, 320 * MB, shape, "live rough shapes")?, Arena::new(gpu, 320 * MB, shape, "live rough shapes")?],
-            scratch: Arena::new(gpu, 320 * MB, storage, "live build scratch")?,
+            shapes: Pool::new(gpu, 3700 * MB, shape, MemoryLocation::GpuOnly, "live shapes")?,
+            rough: [Arena::new(gpu, 224 * MB, shape, "live rough shapes")?, Arena::new(gpu, 224 * MB, shape, "live rough shapes")?],
+            scratch: Arena::new(gpu, 224 * MB, storage, "live build scratch")?,
             corners: Arena::new(gpu, 128 * MB, input, "live leaf corners")?,
             queries,
             squares: HashMap::new(),
@@ -497,7 +513,11 @@ impl Forest {
             }
         }
         self.last_eye = Some((eye, now));
+        self.far.prepare(eye, forward);
         let reach = self.settings.reach;
+        if reach <= 0.0 {
+            return; // (--live-reach 0: every tree its impostor, to compare them with the real ones)
+        }
         let look = forward.xz().normalize_or(Vec2::NEG_Y);
         // Squares to both sides of the picture stay a while. Close ones stand all around: they cast shadows.
         let in_sight = |middle: Vec2, slack: f32| {
@@ -681,7 +701,7 @@ impl Forest {
                 // rays only read what stays
                 let at = b.standing.record as usize * std::mem::size_of::<TreeRecord>();
                 let record: TreeRecord = *bytemuck::from_bytes(&self.records.mapped()[at..at + std::mem::size_of::<TreeRecord>()]);
-                super::bake::fill(&mut self.records, at, bytemuck::bytes_of(&record.without_pass()));
+                fill(&mut self.records, at, bytemuck::bytes_of(&record.without_pass()));
             }
             let cell = b.owner.cell();
             if !fits {
@@ -767,7 +787,7 @@ impl Forest {
                 self.counts.grown += 1;
                 triangles += total;
                 let record = self.free_meshes.pop().unwrap();
-                super::bake::fill(&mut self.mesh_records, record as usize * std::mem::size_of::<MeshRecord>(), bytemuck::bytes_of(&mesh));
+                fill(&mut self.mesh_records, record as usize * std::mem::size_of::<MeshRecord>(), bytemuck::bytes_of(&mesh));
                 let place = self.rough[side].take(sizes[0].0).unwrap() - self.rough[side].buffer.addr;
                 let (into, _) = create_accel_in(gpu, self.rough[side].buffer.raw, place, sizes[0].0, vk::AccelerationStructureTypeKHR::BOTTOM_LEVEL)?;
                 let scratch = self.scratch.take(sizes[0].1).unwrap();
@@ -799,7 +819,7 @@ impl Forest {
             triangles += more;
             let record = self.free.pop().unwrap();
             let at = record as usize * std::mem::size_of::<TreeRecord>();
-            super::bake::fill(&mut self.records, at, bytemuck::bytes_of(&tree));
+            fill(&mut self.records, at, bytemuck::bytes_of(&tree));
             let mut rough = [None; 2];
             for (k, part) in parts.into_iter().enumerate() {
                 if part.count(&tree) == 0 {
@@ -823,12 +843,15 @@ impl Forest {
         self.counts.triangles = 0;
         self.counts.round_pieces = 0;
         let flags = vk::GeometryInstanceFlagsKHR::TRIANGLE_FACING_CULL_DISABLE;
-        for square in self.squares.values() {
+        self.far.update(gpu)?;
+        let mut real = std::collections::HashSet::with_capacity(self.real.len() + 64);
+        for (&cell, square) in &self.squares {
             let all_plants = square.plants.iter().all(|p| p.is_some());
             let show_grove = square.grove.is_some() && !(matches!(square.wanted, Some(Form::Whole { .. } | Form::Close)) && all_plants);
             let (grove, plants) = if show_grove { (square.grove.as_ref(), None) } else { (None, Some(square.plants.iter().flatten())) };
             if grove.is_some() || square.plants.iter().any(|p| p.is_some()) {
                 self.counts.standing += square.places.len();
+                real.insert(cell);
             }
             for now in grove.into_iter().chain(plants.into_iter().flatten()) {
                 self.counts.triangles += now.triangles as u64;
@@ -842,6 +865,22 @@ impl Forest {
                 }
             }
         }
+        // the far trees of squares whose real plants came or went
+        for &cell in real.difference(&self.real) {
+            self.far.show_real(cell, true);
+        }
+        for &cell in self.real.difference(&real) {
+            self.far.show_real(cell, false);
+        }
+        // (a far cell that came this frame has not heard of its squares yet)
+        for cell in std::mem::take(&mut self.far.fresh) {
+            if real.contains(&cell) {
+                self.far.show_real(cell, true);
+            }
+        }
+        self.real = real;
+        self.far.gather();
+        self.instances.extend_from_slice(&self.far.instances);
         self.counts.skeleton_bytes = self.spans.lock().unwrap().used;
         self.counts.shape_bytes = self.shapes.spans.used;
         self.counts.parts_ms[0] += (t1 - t0).as_secs_f64() * 1000.0;
@@ -853,6 +892,7 @@ impl Forest {
     /// Before rays are traced: builds new blocks, and moves the last ones together.
     pub fn record(&mut self, gpu: &Gpu, cb: vk::CommandBuffer) {
         let d = &gpu.device;
+        self.far.record(gpu, cb);
         let build = vk::PipelineStageFlags2::ACCELERATION_STRUCTURE_BUILD_KHR;
         let (read, write) = (vk::AccessFlags2::ACCELERATION_STRUCTURE_READ_KHR, vk::AccessFlags2::ACCELERATION_STRUCTURE_WRITE_KHR);
         for &(src, dst) in &self.copies {
@@ -881,9 +921,49 @@ impl Forest {
         self.kinds.iter().filter(|&&k| k).count()
     }
 
+    /// Builds one specimen as the near trees are built, so that the renderer's baker can trace it. Returns its instances.
+    pub fn place_specimen(&mut self, gpu: &Gpu, specimen: &Specimen, bytes: &mut Buffer) -> Result<Vec<vk::AccelerationStructureInstanceKHR>> {
+        fill(bytes, 0, &specimen.bytes);
+        let tree = specimen.record.at(bytes.addr, 0);
+        let record = *self.free.last().expect("a free record");
+        fill(&mut self.records, record as usize * std::mem::size_of::<TreeRecord>(), bytemuck::bytes_of(&tree));
+        for raw in self.spent.drain(..) {
+            unsafe { gpu.accel_fn.destroy_acceleration_structure(raw, None) };
+        }
+        self.rough[0].clear();
+        self.scratch.clear();
+        self.corners.clear();
+        self.jobs.clear();
+        let mut instances = Vec::new();
+        for (part, hit) in [(Part::Limbs, super::HIT_LIMB), (Part::Leaves, super::HIT_LEAF)] {
+            if part.count(&tree) == 0 {
+                continue;
+            }
+            let (size, work) = self.builder.sizes(gpu, &tree, part);
+            let room = "a single tree fits";
+            let place = self.rough[0].take(size).expect(room) - self.rough[0].buffer.addr;
+            let (into, address) = create_accel_in(gpu, self.rough[0].buffer.raw, place, size, vk::AccelerationStructureTypeKHR::BOTTOM_LEVEL)?;
+            let corners = if part == Part::Leaves { self.corners.take(part.bytes(&tree)).expect(room) } else { 0 };
+            self.jobs.push(Job { mesh: None, number: record, tree, part, corners, scratch: self.scratch.take(work).expect(room), into });
+            self.spent.push(into);
+            let flags = vk::GeometryInstanceFlagsKHR::TRIANGLE_FACING_CULL_DISABLE;
+            instances.push(make_instance(&glam::Affine3A::IDENTITY, record, 0xFF, hit, flags, address));
+        }
+        Ok(instances)
+    }
+
+    pub fn record_specimen(&mut self, gpu: &Gpu, cb: vk::CommandBuffer) {
+        self.builder.record_cards(gpu, cb, self.records.addr, &self.jobs);
+        self.builder.record_builds(gpu, cb, &self.jobs);
+        let build = vk::PipelineStageFlags2::ACCELERATION_STRUCTURE_BUILD_KHR;
+        let (read, write) = (vk::AccessFlags2::ACCELERATION_STRUCTURE_READ_KHR, vk::AccessFlags2::ACCELERATION_STRUCTURE_WRITE_KHR);
+        gpu.memory_barrier(cb, build, write, build, read);
+        self.jobs.clear();
+    }
+
     /// Nothing is missing within reach.
     pub fn is_complete(&self) -> bool {
-        self.growing == 0 && self.ready.is_empty() && self.building.is_empty() && self.counts.waiting == 0
+        self.far.is_complete() && self.growing == 0 && self.ready.is_empty() && self.building.is_empty() && self.counts.waiting == 0
     }
 
     pub fn destroy(&mut self, gpu: &Gpu) {

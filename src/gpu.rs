@@ -376,6 +376,10 @@ impl Gpu {
 
     /// Upload `data` into a new device-local buffer through a staging buffer.
     pub fn upload_buffer(&self, data: &[u8], usage: vk::BufferUsageFlags, name: &str) -> Result<Buffer> {
+        if data.is_empty() {
+            // (nothing to copy: a scene without scanned plants, src/live)
+            return self.create_buffer(16, usage | vk::BufferUsageFlags::TRANSFER_DST, MemoryLocation::GpuOnly, name);
+        }
         let mut staging = self.create_buffer(data.len() as u64, vk::BufferUsageFlags::TRANSFER_SRC, MemoryLocation::CpuToGpu, "staging")?;
         staging.mapped()[..data.len()].copy_from_slice(data);
         let dst = self.create_buffer(data.len() as u64, usage | vk::BufferUsageFlags::TRANSFER_DST, MemoryLocation::GpuOnly, name)?;

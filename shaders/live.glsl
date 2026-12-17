@@ -67,7 +67,10 @@ struct LiveKind {
     vec3 origin;       // its foot in the block
     uint look;         // its pictures
     float leaf_scale;  // leaves are larger where they stand for several
-    uint pad0, pad1, pad2;
+    vec3 gain;         // of its leaves' colour (live/looks.rs)
+    uint seed;         // its own tint (shared.glsl treeTint); 0: none
+    vec3 trans;        // light that goes through a leaf, relative to its colour
+    uint pad0;
 };
 layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Kinds { LiveKind v[]; };
 
@@ -122,54 +125,6 @@ vec3 leafColour(uvec2 l) {
 }
 uint leafTile(uvec2 l) { return (l.y >> 20) & 3u; }
 uint leafPlant(uvec2 l) { return l.y >> 22; }
-
-// One picture of one tree, seen along parallel rays.
-struct LiveBake {
-    vec3 right;
-    float half_width;
-    vec3 up;
-    float half_height;
-    vec3 toward;  // the viewer
-    float radius;
-    vec3 centre;
-    uint tree;
-    vec4 rect;         // its place in the scratch picture: scale and middle, from -1 to 1
-    uint leaf_step;    // only every so many leaves are drawn,
-    float leaf_scale;  // and those are larger for it
-    float thinnest;    // metres that a twig is wide at least
-    float pad;
-};
-layout(buffer_reference, scalar, buffer_reference_align = 8) readonly buffer Bakes { LiveBake v[]; };
-
-#ifndef LIVE_NO_PUSH
-layout(push_constant, scalar) uniform Push {
-    Trees trees;
-    Bakes bakes;
-    uint bake;
-    uint pad;
-} pc;
-#endif
-
-vec2 packOct(vec3 n) {
-    n /= abs(n.x) + abs(n.y) + abs(n.z);
-    vec2 p = n.xz;
-    if (n.y < 0.0) p = (1.0 - abs(p.yx)) * vec2(p.x >= 0.0 ? 1.0 : -1.0, p.y >= 0.0 ? 1.0 : -1.0);
-    return p * 0.5 + 0.5;
-}
-
-// Puts a point of the tree into its picture, and cuts off what would reach into the next one.
-#ifdef LIVE_VERTEX
-out gl_PerVertex { vec4 gl_Position; float gl_ClipDistance[4]; };
-void place(LiveBake b, vec3 at) {
-    vec3 q = at - b.centre;
-    vec2 uv = vec2(dot(q, b.right) / b.half_width, dot(q, b.up) / b.half_height);
-    gl_Position = vec4(uv * b.rect.xy + b.rect.zw, 0.5 - 0.5 * dot(q, b.toward) / b.radius, 1.0);
-    gl_ClipDistance[0] = 1.0 - uv.x;
-    gl_ClipDistance[1] = 1.0 + uv.x;
-    gl_ClipDistance[2] = 1.0 - uv.y;
-    gl_ClipDistance[3] = 1.0 + uv.y;
-}
-#endif
 
 // The factor for the picture of bark: `t` along the limb, `y` up the tree.
 vec3 barkTint(LiveKind k, TgLimb limb, float along, float y) {

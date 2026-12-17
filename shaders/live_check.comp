@@ -1,6 +1,5 @@
 #version 460
 #extension GL_GOOGLE_include_directive : require
-#define LIVE_NO_PUSH
 #include "live.glsl"
 // `--live-check`: writes down where the shaders put the corners of every leaf in the sprays of a tree.
 Points points;

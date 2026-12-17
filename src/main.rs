@@ -738,7 +738,7 @@ impl App {
             if a.live_check {
                 live::check::run(&gpu)?;
             } else {
-                live::bench::run(&gpu, a.shot.as_deref())?;
+                live::bench::run(&gpu)?;
             }
             std::process::exit(0);
         }
@@ -840,7 +840,7 @@ impl App {
             world::set_park();
         }
         let world = if a.live.is_some() {
-            world::World::hills(live::land::height, 8.0, 8000.0)
+            world::World::hills(live::land::height, 12.0, 5000.0)
         } else if a.globe {
             world::World::empty()
         } else if a.gallery {

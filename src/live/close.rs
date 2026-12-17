@@ -2,6 +2,7 @@
 //! the inner leaves, and the outer leaves modelled along their outlines. Ray tracing meets their triangles; the hit
 //! shaders (live_mesh.glsl) read what TreeGen gave every corner.
 
+use super::merge::Dress;
 use super::treegen::Mesh;
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
@@ -18,6 +19,10 @@ pub struct MeshRecord {
     pub look: u32,
     pub flags: u32,
     pub vertices: u32,
+    pub gain: [f32; 3],
+    pub seed: u32,
+    pub trans: [f32; 3],
+    pub pad: [u32; 3],
 }
 
 impl MeshRecord {
@@ -84,7 +89,7 @@ pub fn size(parts: &[Mesh]) -> (usize, u32) {
 
 /// Writes the wood, then the leaves: positions, then what else the corners have, then the triangles. `to` may be memory
 /// of the graphics card: it is only written, front to back.
-pub fn write(parts: &[Mesh], look: u32, flags: u32, to: &mut [u8]) -> MeshRecord {
+pub fn write(parts: &[Mesh], dress: Dress, to: &mut [u8]) -> MeshRecord {
     let mut at = 0;
     let mut put = |bytes: &[u8]| {
         to[at..at + bytes.len()].copy_from_slice(bytes);
@@ -94,7 +99,7 @@ pub fn write(parts: &[Mesh], look: u32, flags: u32, to: &mut [u8]) -> MeshRecord
     let wood: Vec<&Mesh> = parts.iter().filter(|p| !p.is_leaf).collect();
     let leaves: Vec<&Mesh> = parts.iter().filter(|p| p.is_leaf).collect();
     let all: Vec<&Mesh> = wood.iter().chain(&leaves).copied().collect();
-    let mut r = MeshRecord { look, flags, ..Default::default() };
+    let mut r = MeshRecord { look: dress.pictures, flags: dress.look.flags, gain: dress.look.gain, seed: dress.seed, trans: dress.look.trans, ..Default::default() };
     r.positions = 0;
     let mut end = 0;
     for part in &all {

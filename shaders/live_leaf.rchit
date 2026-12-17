@@ -14,6 +14,7 @@ void main() {
     float size;
     uint tile, plant;
     bool petal = false, bumpy = true;
+    float fold = 0.0, cup = 0.0, twist = 0.0;
     if (uint64_t(t.compact) != 0ul) {
         // a grove's leaf: all there is of it
         uvec2 packed = t.compact.v[n];
@@ -44,6 +45,7 @@ void main() {
         colour = leaf.colour;
         tile = leaf.tile;
         petal = leaf.isOrgan || ((foliage.flags & (TG_BLOOM | TG_OUTER_BLOOM)) != 0u && tile > 1u);
+        fold = foliage.fold, cup = foliage.cup, twist = foliage.twist;
     } else {
         TgLeaf leaf = t.leaves.v[n - t.spray_leaves];
         plant = floatBitsToUint(leaf.pad0);
@@ -58,22 +60,21 @@ void main() {
     vec3 uv = vec3(tgPlaceInPicture(tile, on.x, on.y), float(k.look));
     float texels = float(textureSize(livePictures[LEAF], 0).x) * 0.5;
     float lod = clamp(log2(max(footprintAt(gl_HitTEXT) * texels / size, 1e-6)), 0.0, 8.0);
-    vec3 albedo = natural(textureLod(livePictures[LEAF], uv, lod).rgb * colour, petal ? 0.8 : 0.5);
+    vec3 picture = textureLod(livePictures[LEAF], uv, lod).rgb * colour;
     vec2 bump = bumpy ? textureLod(livePictures[LEAF_NORMAL], uv, lod).rg * 2.0 - 1.0 : vec2(0.0);
 
     bool under = dot(normal, gl_ObjectRayDirectionEXT) > 0.0;
-    vec3 shaded = normalize(normal + (side * bump.x + dir * bump.y) * (under ? -1.0 : 1.0));
+    // (a leaf of a grove stands for several, which lie every way: it has no face that could mirror the sun)
+    vec3 round = bumpy ? roundedLeaf(normal, side, dir, on.x, on.y, fold, cup, twist) : normal;
+    vec3 shaded = normalize(round + (side * bump.x + dir * bump.y) * (under ? -1.0 : 1.0));
     mat3 toWorld = mat3(gl_ObjectToWorldEXT);
-    if (under && !petal) albedo *= vec3(1.18, 1.15, 1.25);  // leaves are paler below
-    pl.albedo = albedo;
+    pl.albedo = leafAlbedo(picture, k.gain, k.seed, n, petal, under);
     pl.t = gl_HitTEXT;
     pl.n = normalize(toWorld * shaded);
     pl.ng = normalize(toWorld * normal);
-    pl.flags = MAT_LEAF | (under || petal ? 0u : FLAG_GLOSSY);
+    pl.flags = MAT_LEAF | (under || !bumpy ? 0u : FLAG_GLOSSY);
     pl.ao = 1.0;
     pl.sunVis = 1.0;
     pl.shadowMask = 0xFFu;
-    // Light comes through yellower than it went in. Needles are too thick for much of it.
-    bool needles = (k.foliage.flags & TG_NEEDLES) != 0u;
-    pl.trans = petal ? albedo * 0.7 : albedo * (needles ? vec3(0.28, 0.3, 0.18) : vec3(0.95, 1.0, 0.5));
+    pl.trans = pl.albedo * k.trans;
 }

@@ -1398,7 +1398,8 @@ impl World {
             }
         });
         let terrain = Self::mesh(&xs, &heights, &[], &[], &[]);
-        World { terrain, trees: Vec::new(), xs, heights, water: Vec::new(), bank: Vec::new(), depth: Vec::new(), cover: Vec::new(), forest_radius: 0.0, grass: Vec::new() }
+        // (a forest radius below zero: the living forest's ground, tri.rchit livingGround)
+        World { terrain, trees: Vec::new(), xs, heights, water: Vec::new(), bank: Vec::new(), depth: Vec::new(), cover: Vec::new(), forest_radius: -1.0, grass: Vec::new() }
     }
 
     fn build_flat() -> Self {

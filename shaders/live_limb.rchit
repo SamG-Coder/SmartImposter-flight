@@ -32,7 +32,7 @@ void main() {
     float lod = log2(max(footprintAt(gl_HitTEXT) * texels * sqrt(limb.loops / (2.0 * PI * max(radius, 1e-3) * limb.tile_height)), 1e-6));
     lod = clamp(lod, 0.0, 12.0);
     vec3 at = vec3(uv, float(k.look));
-    vec3 albedo = textureLod(livePictures[BARK], at, lod).rgb;
+    vec4 bark = textureLod(livePictures[BARK], at, lod);
     vec2 bump = textureLod(livePictures[BARK_NORMAL], at, lod).rg * 2.0 - 1.0;
 
     // Wood is not a pipe: the same shallow flutes that TreeGen gives its meshes.
@@ -43,12 +43,12 @@ void main() {
     vec3 shaded = normalize(shape + around * bump.x + d * bump.y);
 
     mat3 toWorld = mat3(gl_ObjectToWorldEXT);
-    pl.albedo = natural(albedo * barkTint(k, limb, t, hit.y), 0.72);
+    pl.albedo = min(bark.rgb * barkTint(k, limb, t, hit.y), vec3(0.9));
     pl.t = gl_HitTEXT;
     pl.n = normalize(toWorld * shaded);
     pl.ng = normalize(toWorld * n);
     pl.flags = MAT_BARK;
-    pl.ao = 1.0;
+    pl.ao = pow(bark.a, 1.5);  // as tri.rchit has it
     pl.sunVis = 1.0;
     pl.shadowMask = 0xFFu;
     pl.trans = vec3(0.0);

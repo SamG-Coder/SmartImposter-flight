@@ -1,7 +1,8 @@
 //! `--live-check`: do the shaders put leaves where TreeGen puts them? Grows trees both ways and compares the corners.
 
-use super::bake::fill;
-use super::merge::{Detail, Merge};
+use super::looks::Look;
+use super::merge::{Detail, Dress, Merge};
+use super::pool::fill;
 use super::bench::on_all_cores;
 use super::treegen::{leaf_cards, tree_species, Grower, Recipe, Spray};
 use crate::gpu::Gpu;
@@ -41,7 +42,7 @@ pub fn run(gpu: &Gpu) -> Result<()> {
             let grown = grower.grow(&recipe)?;
             let mut merge = Merge::default();
             merge.clear(Detail::FULL);
-            merge.add(&grown, grown.bark, glam::Vec3::ZERO, 0, Detail::FULL);
+            merge.add(&grown, grown.bark, glam::Vec3::ZERO, Dress { pictures: 0, look: Look::PLAIN, seed: 0 }, Detail::FULL);
             let mut bytes = vec![0; merge.sizes().0];
             let record = merge.write(&mut bytes, &mut []);
             let sprays: Vec<Spray> = grown.sprays.to_vec();

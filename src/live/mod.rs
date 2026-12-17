@@ -2,14 +2,15 @@
 //! their limbs run. Bark and leaves are made by the graphics card, as real geometry close by, and as small pictures far
 //! away.
 
-pub mod bake;
 pub mod bench;
 pub mod check;
+pub mod far;
 pub mod close;
 pub mod flight;
 pub mod forest;
 pub mod geometry;
 pub mod land;
+pub mod looks;
 pub mod masks;
 pub mod merge;
 pub mod nv;

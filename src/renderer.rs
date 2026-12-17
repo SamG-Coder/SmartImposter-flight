@@ -21,7 +21,7 @@ macro_rules! spv {
 }
 
 /// Atlas slots (one per plant variant) bound as sampler arrays. Must match shared.glsl.
-pub const MAX_VARIANTS: usize = 256; // PlantRec keeps the variant in 8 bits (rt.glsl plantVariant)
+pub const MAX_VARIANTS: usize = 1024; // PlantRec keeps the variant in 8 bits, and 3 more outside the globe (rt.glsl plantVariant)
 /// Texture sets (4 textures each) bound as a sampler array. Must match shared.glsl.
 pub const MAX_SPECIES: usize = 64;
 /// Ocean wave textures (globe/ocean.rs: A and B per cascade), binding 33.
@@ -397,6 +397,30 @@ impl VariantAtlas {
 const ATLAS_RADIUS: f64 = 900.0;
 /// Upload buffer for full atlases in flight (the largest stream is ~125 MB).
 const ATLAS_STAGING: u64 = 256 << 20;
+
+/// What a bake works in (Renderer::bake_scratch).
+struct BakeScratch {
+    /// albedo, normal and depth, visibility
+    images: [Image; 3],
+    enc: Buffer,
+    pool: vk::DescriptorPool,
+    mip_sets: Vec<vk::DescriptorSet>,
+    enc_sets: Vec<vk::DescriptorSet>,
+}
+
+impl BakeScratch {
+    /// What bake.rgen writes.
+    fn views(&self) -> [vk::ImageView; 3] {
+        self.images.each_ref().map(|i| i.mip_views[0])
+    }
+    fn destroy(&mut self, gpu: &Gpu) {
+        unsafe { gpu.device.destroy_descriptor_pool(self.pool, None) };
+        for i in &mut self.images {
+            gpu.destroy_image(i);
+        }
+        gpu.destroy_buffer(&mut self.enc);
+    }
+}
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
@@ -2069,6 +2093,7 @@ impl Renderer {
     /// Lets trees grow ahead of the camera from now on.
     pub fn plant_living(&mut self, settings: crate::live::forest::Settings) -> Result<()> {
         self.live = Some(crate::live::forest::Forest::new(&self.gpu, settings)?);
+        self.bake_living()?;
         // The same pipeline again, with the hit shaders of living trees.
         let (ser, march) = std::mem::replace(&mut self.pipe_key, (u8::MAX, 0));
         self.pipes.clear();
@@ -2423,9 +2448,10 @@ impl Renderer {
         let imps = buf(&self.imp_info);
         let inst_info = buf(&self.inst_info);
         let species = buf(&self.species_buf);
-        let (plant_rec, plant_state) = match &self.globe {
-            Some(g) => (buf(&g.plants), buf(&g.plant_state)),
-            None => (buf(&self.plant_rec), buf(&self.plant_state)),
+        let (plant_rec, plant_state) = match (&self.globe, &self.live) {
+            (Some(g), _) => (buf(&g.plants), buf(&g.plant_state)),
+            (None, Some(l)) => (buf(&l.far.plants), buf(&l.far.states)),
+            (None, None) => (buf(&self.plant_rec), buf(&self.plant_state)),
         };
         let (globe_ubo, globe_table, globe_elev) = match (&self.globe, &self.globe_dummy) {
             (Some(g), _) => (buf(&g.ubo), buf(&g.table), g.elev_tex.view),
@@ -2543,6 +2569,242 @@ impl Renderer {
         unsafe { self.gpu.device.update_descriptor_sets(&writes, &[]) };
     }
 
+    /// The uncompressed atlas that a bake writes, its levels, and the blocks they are encoded to: for atlases of up to
+    /// `max_w` x `max_h` texels with `smips` levels.
+    fn bake_scratch(&self, max_w: u32, max_h: u32, smips: u32) -> Result<BakeScratch> {
+        let st = vk::ImageUsageFlags::STORAGE;
+        let images = [
+            self.gpu.create_image(max_w, max_h, smips, vk::Format::R8G8B8A8_UNORM, st, "bake albedo")?,
+            self.gpu.create_image(max_w, max_h, smips, vk::Format::R16G16B16A16_SFLOAT, st, "bake normal-depth")?,
+            self.gpu.create_image(max_w, max_h, smips, vk::Format::R8G8B8A8_UNORM, st, "bake visibility")?,
+        ];
+        self.gpu.one_time(|cb| {
+            for s in &images {
+                self.gpu.image_barrier(
+                    cb,
+                    s.raw,
+                    vk::ImageLayout::UNDEFINED,
+                    vk::ImageLayout::GENERAL,
+                    vk::PipelineStageFlags2::NONE,
+                    vk::AccessFlags2::NONE,
+                    vk::PipelineStageFlags2::ALL_COMMANDS,
+                    vk::AccessFlags2::SHADER_WRITE | vk::AccessFlags2::SHADER_READ,
+                );
+            }
+        })?;
+        // Encoded blocks of one variant (all levels of all four atlases): < 4.5 bytes per level-0 texel.
+        let enc_size = max_w as u64 * max_h as u64 * 9 / 2;
+        let enc = self.gpu.create_buffer(
+            enc_size,
+            vk::BufferUsageFlags::STORAGE_BUFFER | vk::BufferUsageFlags::TRANSFER_SRC,
+            MemoryLocation::GpuOnly,
+            "bc blocks",
+        )?;
+
+        // Transient descriptor sets: mip level L-1 -> L, and encoder inputs at level L.
+        let d = self.gpu.device.clone();
+        let pool_sizes = [
+            vk::DescriptorPoolSize { ty: vk::DescriptorType::STORAGE_IMAGE, descriptor_count: 9 * smips },
+            vk::DescriptorPoolSize { ty: vk::DescriptorType::STORAGE_BUFFER, descriptor_count: smips },
+        ];
+        let pool = unsafe { d.create_descriptor_pool(&vk::DescriptorPoolCreateInfo::default().pool_sizes(&pool_sizes).max_sets(2 * smips), None)? };
+        let alloc = |layout: vk::DescriptorSetLayout| -> Result<vk::DescriptorSet> {
+            Ok(unsafe { d.allocate_descriptor_sets(&vk::DescriptorSetAllocateInfo::default().descriptor_pool(pool).set_layouts(&[layout]))?[0] })
+        };
+        let storage = |set: vk::DescriptorSet, views: &[vk::ImageView]| {
+            let infos: Vec<[vk::DescriptorImageInfo; 1]> =
+                views.iter().map(|v| [vk::DescriptorImageInfo::default().image_view(*v).image_layout(vk::ImageLayout::GENERAL)]).collect();
+            let writes: Vec<_> = infos
+                .iter()
+                .enumerate()
+                .map(|(i, info)| {
+                    vk::WriteDescriptorSet::default()
+                        .dst_set(set)
+                        .dst_binding(i as u32)
+                        .descriptor_type(vk::DescriptorType::STORAGE_IMAGE)
+                        .image_info(info)
+                })
+                .collect();
+            unsafe { d.update_descriptor_sets(&writes, &[]) };
+        };
+        let [sa, sb, sc] = &images;
+        let mut mip_sets = vec![vk::DescriptorSet::null()];
+        for l in 1..smips as usize {
+            let set = alloc(self.mip_set_layout)?;
+            storage(set, &[sa.mip_views[l - 1], sb.mip_views[l - 1], sa.mip_views[l], sb.mip_views[l], sc.mip_views[l - 1], sc.mip_views[l]]);
+            mip_sets.push(set);
+        }
+        let mut enc_sets = Vec::new();
+        for l in 0..smips as usize {
+            let set = alloc(self.bcenc_set_layout)?;
+            storage(set, &[sa.mip_views[l], sb.mip_views[l], sc.mip_views[l]]);
+            let bi = [vk::DescriptorBufferInfo::default().buffer(enc.raw).range(vk::WHOLE_SIZE)];
+            let wr = [vk::WriteDescriptorSet::default().dst_set(set).dst_binding(3).descriptor_type(vk::DescriptorType::STORAGE_BUFFER).buffer_info(&bi)];
+            unsafe { d.update_descriptor_sets(&wr, &[]) };
+            enc_sets.push(set);
+        }
+        Ok(BakeScratch { images, enc, pool, mip_sets, enc_sets })
+    }
+
+    /// Coverage-weighted levels of the baked atlas in `scratch`, then its blocks (the regions of atlas.rs `layout`).
+    fn record_encode(&self, cb: vk::CommandBuffer, scratch: &BakeScratch, grid: u32, res: Res, mips: u32) {
+        let d = &self.gpu.device;
+        let size = [grid * res[0], grid * res[1]];
+        unsafe {
+            let rw = vk::AccessFlags2::SHADER_READ | vk::AccessFlags2::SHADER_WRITE;
+            let cs = vk::PipelineStageFlags2::COMPUTE_SHADER;
+            self.gpu.memory_barrier(cb, vk::PipelineStageFlags2::RAY_TRACING_SHADER_KHR, vk::AccessFlags2::SHADER_WRITE, cs, rw);
+            // coverage-weighted mips of the uncompressed scratch atlas
+            d.cmd_bind_pipeline(cb, vk::PipelineBindPoint::COMPUTE, self.mip_pipe);
+            for level in 1..mips {
+                d.cmd_bind_descriptor_sets(cb, vk::PipelineBindPoint::COMPUTE, self.mip_layout, 0, &[scratch.mip_sets[level as usize]], &[]);
+                d.cmd_dispatch(cb, (size[0] >> level).div_ceil(8), (size[1] >> level).div_ceil(8), 1);
+                self.gpu.memory_barrier(cb, cs, vk::AccessFlags2::SHADER_WRITE, cs, rw);
+            }
+            // BC encode every region of the stream (atlas.rs layout): mode = image; the
+            // visibility levels read the scratch level above their own (half resolution)
+            d.cmd_bind_pipeline(cb, vk::PipelineBindPoint::COMPUTE, self.bcenc_pipe);
+            for r in &crate::atlas::layout(grid, res, mips) {
+                let scratch_level = if r.img == 3 { r.level + 1 } else { r.level };
+                let (bx, by) = (r.size[0] / 4, r.size[1] / 4);
+                d.cmd_bind_descriptor_sets(cb, vk::PipelineBindPoint::COMPUTE, self.bcenc_layout, 0, &[scratch.enc_sets[scratch_level as usize]], &[]);
+                let pc = [r.img as u32, bx, by, (r.offset / 16) as u32, grid];
+                d.cmd_push_constants(cb, self.bcenc_layout, vk::ShaderStageFlags::COMPUTE, 0, bytemuck::cast_slice(&pc));
+                d.cmd_dispatch(cb, bx.div_ceil(8), by.div_ceil(8), 1);
+            }
+            self.gpu.memory_barrier(cb, cs, vk::AccessFlags2::SHADER_WRITE, vk::PipelineStageFlags2::TRANSFER, vk::AccessFlags2::TRANSFER_READ);
+        }
+    }
+
+    /// The impostors of the living forest's trees (live/far.rs): the same bake as that of the scanned ones, of a tree
+    /// that TreeGen grows for each kind, met by the hit shaders that real trees nearby have. From the bake straight into
+    /// the atlases: nothing is written to disk or read from it.
+    fn bake_living(&mut self) -> Result<()> {
+        let start = Instant::now();
+        let specimens = std::mem::take(&mut self.live.as_mut().expect("a living forest").specimens);
+        // They are seen from a kilometre on, where a pixel is 0.6 m wide and more: frames of 64 texels for a tree.
+        let imp = ImpostorSettings { texel: 0.45, max_res: 64, ..self.imp };
+        let mut pipe = create_rt_pipeline_for(&self.gpu, self.pipe_layout, spv!("bake.rgen"), 0, 0, true)?;
+        struct Plan {
+            square: u32,
+            crop: [u32; 2],
+            res: Res,
+            mips: u32,
+            centre: [f32; 4],
+        }
+        let mut plans = Vec::new();
+        self.atlases.clear();
+        self.imp_infos.clear();
+        for s in &specimens {
+            let (lo, hi) = (s.low - Vec3::splat(0.05), s.high + Vec3::splat(0.05));
+            let (c, half) = ((s.low + s.high) * 0.5, (s.high - s.low) * 0.5);
+            let r = half.y.hypot(s.across);
+            let square = imp.res_for(r, 1.0);
+            let mips = atlas_mips(square);
+            let texels = square as f32 / (2.0 * r);
+            let (res, crop) = frame_res(square, mips, imp.grid, s.across * texels, r * texels);
+            let axis = [c.x - s.across, c.x + s.across, c.z - s.across, c.z + s.across];
+            self.imp_infos.push(ImpostorInfo {
+                center_radius: [c.x, c.y, c.z, r],
+                bmin: [axis[0], lo.y, axis[2], 0.0],
+                bmax: [axis[1], hi.y, axis[3], 0.0],
+                trans: [s.trans[0], s.trans[1], s.trans[2], 0.0],
+                grid: imp.grid,
+                res: res[0] | res[1] << 16,
+                mips,
+                lod_scale: 1.0,
+                frame: [r * res[0] as f32 / square as f32, r * res[1] as f32 / square as f32, 0.0, 0.0],
+            });
+            let full = create_bc_atlas(&self.gpu, &s.name, imp.grid, res, mips)?;
+            self.atlases.push(VariantAtlas {
+                name: s.name.clone(),
+                grid: imp.grid,
+                res,
+                mips,
+                square,
+                crop,
+                skip: 0,
+                key: 0,
+                path: Default::default(),
+                base: None,
+                full: Some(full),
+                loading: false,
+                upload: None,
+                wanted: 0,
+            });
+            plans.push(Plan { square, crop, res, mips, centre: [c.x, c.y, c.z, r] });
+        }
+        assert!(plans.len() <= MAX_VARIANTS, "too many kinds of trees");
+        let mut old = std::mem::replace(
+            &mut self.imp_info,
+            self.gpu.create_buffer(std::mem::size_of_val(&self.imp_infos[..]) as u64, vk::BufferUsageFlags::STORAGE_BUFFER, MemoryLocation::CpuToGpu, "impostor info")?,
+        );
+        self.gpu.destroy_buffer(&mut old);
+        let infos: &[u8] = bytemuck::cast_slice(&self.imp_infos);
+        self.imp_info.mapped()[..infos.len()].copy_from_slice(infos);
+
+        let most = |f: &dyn Fn(&Plan) -> u32| plans.iter().map(f).max().unwrap_or(32);
+        let mut scratch = self.bake_scratch(imp.grid * most(&|p| p.res[0]), imp.grid * most(&|p| p.res[1]), most(&|p| p.mips))?;
+        let usage = vk::BufferUsageFlags::STORAGE_BUFFER | vk::BufferUsageFlags::ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_KHR;
+        let largest = specimens.iter().map(|s| s.bytes.len()).max().unwrap_or(0) as u64;
+        let mut bytes = self.gpu.create_buffer(largest.max(16), usage, MemoryLocation::CpuToGpu, "specimen")?;
+        let mut tlas = Tlas::new(&self.gpu, 2)?;
+        self.write_set(self.bake_set, tlas.accel.raw, Some(scratch.views()));
+        let d = self.gpu.device.clone();
+        for (v, (s, p)) in specimens.iter().zip(&plans).enumerate() {
+            let mut live = self.live.take().expect("a living forest");
+            let insts = live.place_specimen(&self.gpu, s, &mut bytes)?;
+            tlas.write(&insts);
+            let mut bg = Globals::default();
+            bg.cam_fwd[3] = -(2.0 * p.centre[3] / p.square as f32 / imp.ss as f32);
+            bg.params[1] = 1.0;
+            bg.lod_params[2] = -1.0;
+            self.ubo.mapped()[..std::mem::size_of::<Globals>()].copy_from_slice(bytemuck::bytes_of(&bg));
+            let ao_range = imp.ao_range * (p.centre[3] / 8.0).clamp(0.2, 1.0);
+            let regions = crate::atlas::layout(imp.grid, p.res, p.mips);
+            self.gpu.one_time(|cb| unsafe {
+                live.record_specimen(&self.gpu, cb);
+                tlas.cmd_build(&self.gpu, cb, insts.len() as u32, false);
+                d.cmd_bind_pipeline(cb, vk::PipelineBindPoint::RAY_TRACING_KHR, pipe.pipe);
+                d.cmd_bind_descriptor_sets(cb, vk::PipelineBindPoint::RAY_TRACING_KHR, self.pipe_layout, 0, &[self.bake_set], &[]);
+                let push = BakePush {
+                    center_radius: p.centre,
+                    grid: imp.grid,
+                    res: p.square,
+                    frame_offset: 0,
+                    ss: imp.ss,
+                    ao_rays: imp.ao_rays,
+                    ao_range,
+                    vis_rays: imp.vis_rays,
+                    pad: 0,
+                    size: p.res,
+                    crop: p.crop,
+                };
+                d.cmd_push_constants(cb, self.pipe_layout, vk::ShaderStageFlags::RAYGEN_KHR, 0, bytemuck::bytes_of(&push));
+                self.gpu.rt_fn.cmd_trace_rays(cb, &pipe.rgen, &pipe.miss, &pipe.hit, &vk::StridedDeviceAddressRegionKHR::default(), p.res[0], p.res[1], imp.grid * imp.grid);
+                self.record_encode(cb, &scratch, imp.grid, p.res, p.mips);
+                self.cmd_upload_atlas(cb, self.atlases[v].full.as_ref().expect("made above"), &regions, scratch.enc.raw, 0, 0);
+            })?;
+            self.live = Some(live);
+        }
+        unsafe { d.device_wait_idle()? };
+        tlas.destroy(&self.gpu);
+        scratch.destroy(&self.gpu);
+        self.gpu.destroy_buffer(&mut bytes);
+        self.gpu.destroy_buffer(&mut pipe._sbt);
+        unsafe { d.destroy_pipeline(pipe.pipe, None) };
+        let total: u64 = self.atlases.iter().map(|a| a.full_bytes()).sum();
+        println!(
+            "Smart Imposters: {} kinds of TreeGen's trees baked from {} directions each in {:.1} s ({:.1} ms a kind), {:.2} GB",
+            plans.len(),
+            imp.grid * imp.grid,
+            start.elapsed().as_secs_f32(),
+            start.elapsed().as_secs_f64() * 1000.0 / plans.len() as f64,
+            total as f64 / 1e9
+        );
+        Ok(())
+    }
+
     /// Bake every plant variant into its hemi-octahedral atlas with hardware ray tracing, build
     /// coverage-weighted mips, then BC-compress every level on the GPU (bcenc.comp) into the
     /// sampled atlases: BC3 albedo+AO, BC5 normal, BC5 depth+coverage, BC3 visibility at half
@@ -2571,79 +2833,11 @@ impl Renderer {
         let max_w = missing.iter().map(|&v| self.atlases[v].grid * self.atlases[v].res[0]).max().unwrap_or(32);
         let max_h = missing.iter().map(|&v| self.atlases[v].grid * self.atlases[v].res[1]).max().unwrap_or(32);
         let smips = missing.iter().map(|&v| self.atlases[v].mips).max().unwrap_or(1);
-        let st = vk::ImageUsageFlags::STORAGE;
-        let mut scratch = [
-            self.gpu.create_image(max_w, max_h, smips, vk::Format::R8G8B8A8_UNORM, st, "bake albedo")?,
-            self.gpu.create_image(max_w, max_h, smips, vk::Format::R16G16B16A16_SFLOAT, st, "bake normal-depth")?,
-            self.gpu.create_image(max_w, max_h, smips, vk::Format::R8G8B8A8_UNORM, st, "bake visibility")?,
-        ];
-        self.gpu.one_time(|cb| {
-            for s in &scratch {
-                self.gpu.image_barrier(
-                    cb,
-                    s.raw,
-                    vk::ImageLayout::UNDEFINED,
-                    vk::ImageLayout::GENERAL,
-                    vk::PipelineStageFlags2::NONE,
-                    vk::AccessFlags2::NONE,
-                    vk::PipelineStageFlags2::ALL_COMMANDS,
-                    vk::AccessFlags2::SHADER_WRITE | vk::AccessFlags2::SHADER_READ,
-                );
-            }
-        })?;
-        // Encoded blocks of one variant (all levels of all four atlases): < 4.5 bytes per level-0 texel.
-        let enc_size = max_w as u64 * max_h as u64 * 9 / 2;
-        let mut enc = self.gpu.create_buffer(
-            enc_size,
-            vk::BufferUsageFlags::STORAGE_BUFFER | vk::BufferUsageFlags::TRANSFER_SRC,
-            MemoryLocation::GpuOnly,
-            "bc blocks",
-        )?;
-        let mut enc_host = self.gpu.create_buffer(enc_size, vk::BufferUsageFlags::TRANSFER_DST, MemoryLocation::GpuToCpu, "bc blocks readback")?;
-
-        // Transient descriptor sets: mip level L-1 -> L, and encoder inputs at level L.
+        let mut scratch = self.bake_scratch(max_w, max_h, smips)?;
+        let mut enc_host = self.gpu.create_buffer(scratch.enc.size, vk::BufferUsageFlags::TRANSFER_DST, MemoryLocation::GpuToCpu, "bc blocks readback")?;
+        let enc_size = scratch.enc.size;
         let d = self.gpu.device.clone();
-        let pool_sizes = [
-            vk::DescriptorPoolSize { ty: vk::DescriptorType::STORAGE_IMAGE, descriptor_count: 9 * smips },
-            vk::DescriptorPoolSize { ty: vk::DescriptorType::STORAGE_BUFFER, descriptor_count: smips },
-        ];
-        let pool = unsafe { d.create_descriptor_pool(&vk::DescriptorPoolCreateInfo::default().pool_sizes(&pool_sizes).max_sets(2 * smips), None)? };
-        let alloc = |layout: vk::DescriptorSetLayout| -> Result<vk::DescriptorSet> {
-            Ok(unsafe { d.allocate_descriptor_sets(&vk::DescriptorSetAllocateInfo::default().descriptor_pool(pool).set_layouts(&[layout]))?[0] })
-        };
-        let storage = |set: vk::DescriptorSet, views: &[vk::ImageView]| {
-            let infos: Vec<[vk::DescriptorImageInfo; 1]> =
-                views.iter().map(|v| [vk::DescriptorImageInfo::default().image_view(*v).image_layout(vk::ImageLayout::GENERAL)]).collect();
-            let writes: Vec<_> = infos
-                .iter()
-                .enumerate()
-                .map(|(i, info)| {
-                    vk::WriteDescriptorSet::default()
-                        .dst_set(set)
-                        .dst_binding(i as u32)
-                        .descriptor_type(vk::DescriptorType::STORAGE_IMAGE)
-                        .image_info(info)
-                })
-                .collect();
-            unsafe { d.update_descriptor_sets(&writes, &[]) };
-        };
-        let [sa, sb, sc] = &scratch;
-        let mut mip_sets = vec![vk::DescriptorSet::null()];
-        for l in 1..smips as usize {
-            let set = alloc(self.mip_set_layout)?;
-            storage(set, &[sa.mip_views[l - 1], sb.mip_views[l - 1], sa.mip_views[l], sb.mip_views[l], sc.mip_views[l - 1], sc.mip_views[l]]);
-            mip_sets.push(set);
-        }
-        let mut enc_sets = Vec::new();
-        for l in 0..smips as usize {
-            let set = alloc(self.bcenc_set_layout)?;
-            storage(set, &[sa.mip_views[l], sb.mip_views[l], sc.mip_views[l]]);
-            let bi = [vk::DescriptorBufferInfo::default().buffer(enc.raw).range(vk::WHOLE_SIZE)];
-            let wr = [vk::WriteDescriptorSet::default().dst_set(set).dst_binding(3).descriptor_type(vk::DescriptorType::STORAGE_BUFFER).buffer_info(&bi)];
-            unsafe { d.update_descriptor_sets(&wr, &[]) };
-            enc_sets.push(set);
-        }
-        let bake_views = [sa.mip_views[0], sb.mip_views[0], sc.mip_views[0]];
+        let bake_views = scratch.views();
 
         let mut total_tris = 0u64;
         for &v in &missing {
@@ -2734,39 +2928,17 @@ impl Renderer {
             }
 
             let size = [grid * res[0], grid * res[1]];
-            let regions = crate::atlas::layout(grid, res, mips);
             let stream = crate::atlas::stream_bytes(grid, res, mips);
             assert!(stream <= enc_size, "bc block buffer too small");
             self.gpu.one_time(|cb| unsafe {
-                let rw = vk::AccessFlags2::SHADER_READ | vk::AccessFlags2::SHADER_WRITE;
-                let cs = vk::PipelineStageFlags2::COMPUTE_SHADER;
-                self.gpu.memory_barrier(cb, vk::PipelineStageFlags2::RAY_TRACING_SHADER_KHR, vk::AccessFlags2::SHADER_WRITE, cs, rw);
-                // coverage-weighted mips of the uncompressed scratch atlas
-                d.cmd_bind_pipeline(cb, vk::PipelineBindPoint::COMPUTE, self.mip_pipe);
-                for level in 1..mips {
-                    d.cmd_bind_descriptor_sets(cb, vk::PipelineBindPoint::COMPUTE, self.mip_layout, 0, &[mip_sets[level as usize]], &[]);
-                    d.cmd_dispatch(cb, (size[0] >> level).div_ceil(8), (size[1] >> level).div_ceil(8), 1);
-                    self.gpu.memory_barrier(cb, cs, vk::AccessFlags2::SHADER_WRITE, cs, rw);
-                }
-                // BC encode every region of the stream (atlas.rs layout): mode = image; the
-                // visibility levels read the scratch level above their own (half resolution)
-                d.cmd_bind_pipeline(cb, vk::PipelineBindPoint::COMPUTE, self.bcenc_pipe);
-                for r in &regions {
-                    let scratch_level = if r.img == 3 { r.level + 1 } else { r.level };
-                    let (bx, by) = (r.size[0] / 4, r.size[1] / 4);
-                    d.cmd_bind_descriptor_sets(cb, vk::PipelineBindPoint::COMPUTE, self.bcenc_layout, 0, &[enc_sets[scratch_level as usize]], &[]);
-                    let pc = [r.img as u32, bx, by, (r.offset / 16) as u32, grid];
-                    d.cmd_push_constants(cb, self.bcenc_layout, vk::ShaderStageFlags::COMPUTE, 0, bytemuck::cast_slice(&pc));
-                    d.cmd_dispatch(cb, bx.div_ceil(8), by.div_ceil(8), 1);
-                }
-                self.gpu.memory_barrier(cb, cs, vk::AccessFlags2::SHADER_WRITE, vk::PipelineStageFlags2::TRANSFER, vk::AccessFlags2::TRANSFER_READ);
-                d.cmd_copy_buffer(cb, enc.raw, enc_host.raw, &[vk::BufferCopy { src_offset: 0, dst_offset: 0, size: stream }]);
+                self.record_encode(cb, &scratch, grid, res, mips);
+                d.cmd_copy_buffer(cb, scratch.enc.raw, enc_host.raw, &[vk::BufferCopy { src_offset: 0, dst_offset: 0, size: stream }]);
             })?;
             let a = &self.atlases[v];
             crate::atlas::write(&a.path, a.key, grid, res, mips, &enc_host.mapped()[..stream as usize])?;
             if v == 0 {
                 if let Some(prefix) = self.dump_prefix.clone() {
-                    self.dump_scratch(&scratch[0], size, &prefix)?;
+                    self.dump_scratch(&scratch.images[0], size, &prefix)?;
                 }
             }
             tlas.destroy(&self.gpu);
@@ -2785,14 +2957,8 @@ impl Renderer {
                 t0.elapsed().as_secs_f32()
             );
         }
-        unsafe {
-            d.device_wait_idle()?;
-            d.destroy_descriptor_pool(pool, None);
-        }
-        for s in scratch.iter_mut() {
-            self.gpu.destroy_image(s);
-        }
-        self.gpu.destroy_buffer(&mut enc);
+        unsafe { d.device_wait_idle()? };
+        scratch.destroy(&self.gpu);
         self.gpu.destroy_buffer(&mut enc_host);
         self.gpu.destroy_buffer(&mut bake_pipe._sbt);
         unsafe { self.gpu.device.destroy_pipeline(bake_pipe.pipe, None) };
@@ -3691,6 +3857,9 @@ census: impostor plants {} in {} tiles ({} in the {} tiles touching the view): {
         if lod <= 0.0 {
             g.lod_params[0] = 0.0; // all impostors: no dissolve band
         }
+        if self.live.is_some() {
+            g.wind[3] = 0.0; // (real living trees stand still, so their impostors do)
+        }
         g.lod_params[1] = 0.0; // single impostor tier (mips serve the far field)
         g.lod_params[3] = f32::from_bits(self.ground_layers); // bit mask of the scanned ground layers loaded (bits, not a value: 26 layers)
         g.params[1] = self.has_tex as u32 as f32; // material textures available
@@ -4435,7 +4604,7 @@ struct NearBlas {
 
 /// A cell's TLAS instance. Mask bit 1: impostors; hit record 1: impostor intersection + closest
 /// hit; custom index: the cell's first plant record.
-fn cluster_instance(first: u32, blas: u64) -> vk::AccelerationStructureInstanceKHR {
+pub fn cluster_instance(first: u32, blas: u64) -> vk::AccelerationStructureInstanceKHR {
     accel::make_instance(&glam::Affine3A::IDENTITY, first, 2, 1, vk::GeometryInstanceFlagsKHR::FORCE_OPAQUE, blas)
 }
 
