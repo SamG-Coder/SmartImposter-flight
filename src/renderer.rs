@@ -1049,7 +1049,10 @@ fn create_rt_pipeline_for(gpu: &Gpu, layout: vk::PipelineLayout, rgen: &[u8], pr
         modules.push(gpu.shader_module(spv!("live_limb.rchit"))?);
         modules.push(gpu.shader_module(spv!("live_leaf.rchit"))?);
         modules.push(gpu.shader_module(spv!("live_leaf.rahit"))?);
+        modules.push(gpu.shader_module(spv!("live_mesh.rchit"))?);
+        modules.push(gpu.shader_module(spv!("live_mesh.rahit"))?);
         kinds.extend([vk::ShaderStageFlags::CLOSEST_HIT_KHR, vk::ShaderStageFlags::CLOSEST_HIT_KHR, vk::ShaderStageFlags::ANY_HIT_KHR]);
+        kinds.extend([vk::ShaderStageFlags::CLOSEST_HIT_KHR, vk::ShaderStageFlags::ANY_HIT_KHR]);
     }
     let stages: Vec<_> = modules
         .iter()
@@ -1082,6 +1085,8 @@ fn create_rt_pipeline_for(gpu: &Gpu, layout: vk::PipelineLayout, rgen: &[u8], pr
         // 5 the limbs of living trees, 6 their leaves (live::HIT_LIMB, HIT_LEAF)
         groups.push(group(vk::RayTracingShaderGroupTypeKHR::TRIANGLES_HIT_GROUP, u, 10, u, u));
         groups.push(group(vk::RayTracingShaderGroupTypeKHR::TRIANGLES_HIT_GROUP, u, 11, 12, u));
+        // 7 trees from close by: TreeGen's own meshes (live::HIT_MESH)
+        groups.push(group(vk::RayTracingShaderGroupTypeKHR::TRIANGLES_HIT_GROUP, u, 13, 14, u));
     }
     let mut flags = vk::PipelineCreateFlags2CreateInfoKHR::default().flags(vk::PipelineCreateFlags2KHR::from_raw(crate::live::nv::PIPELINE_FLAGS));
     let mut info = vk::RayTracingPipelineCreateInfoKHR::default()
@@ -1586,6 +1591,7 @@ impl Renderer {
             // living trees (live/): their pictures, their records
             b(42, vk::DescriptorType::COMBINED_IMAGE_SAMPLER, 4, rt_all),
             b(43, vk::DescriptorType::STORAGE_BUFFER, 1, rt_all),
+            b(44, vk::DescriptorType::STORAGE_BUFFER, 1, rt_all),
         ];
         let set_layout = unsafe {
             gpu.device.create_descriptor_set_layout(&vk::DescriptorSetLayoutCreateInfo::default().bindings(&bindings), None)?
@@ -1648,7 +1654,7 @@ impl Renderer {
             vk::DescriptorPoolSize { ty: vk::DescriptorType::ACCELERATION_STRUCTURE_KHR, descriptor_count: 2 },
             vk::DescriptorPoolSize { ty: vk::DescriptorType::STORAGE_IMAGE, descriptor_count: 72 },
             vk::DescriptorPoolSize { ty: vk::DescriptorType::UNIFORM_BUFFER, descriptor_count: 16 },
-            vk::DescriptorPoolSize { ty: vk::DescriptorType::STORAGE_BUFFER, descriptor_count: 32 },
+            vk::DescriptorPoolSize { ty: vk::DescriptorType::STORAGE_BUFFER, descriptor_count: 34 },
             vk::DescriptorPoolSize {
                 ty: vk::DescriptorType::COMBINED_IMAGE_SAMPLER,
                 descriptor_count: 2 * (4 * nvar + (crate::textures::SPECIES_SLOTS * MAX_SPECIES) as u32 + MAX_GROUND_TEX as u32 + 1 + OCEAN_TEX as u32 + 2 + 3 + 1 + 4) + 24,
@@ -2523,10 +2529,11 @@ impl Renderer {
                 vk::DescriptorImageInfo::default().sampler(self.mat_sampler).image_view(i.view).image_layout(vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL)
             })
         });
-        let live_records = self.live.as_ref().map(|l| buf(&l.records));
-        if let (Some(images), Some(records)) = (&live_images, &live_records) {
+        let live_records = self.live.as_ref().map(|l| (buf(&l.records), buf(&l.mesh_records)));
+        if let (Some(images), Some((records, meshes))) = (&live_images, &live_records) {
             writes.push(w(42, vk::DescriptorType::COMBINED_IMAGE_SAMPLER).image_info(images));
             writes.push(w(43, vk::DescriptorType::STORAGE_BUFFER).buffer_info(records));
+            writes.push(w(44, vk::DescriptorType::STORAGE_BUFFER).buffer_info(meshes));
         }
         if let Some(bi) = &bake_imgs {
             for (k, info) in bi.iter().enumerate() {

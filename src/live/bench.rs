@@ -210,7 +210,7 @@ fn geometry(gpu: &Gpu, grow: &dyn Fn(usize, Detail) -> Result<Vec<(TreeRecord, V
             let mut jobs = Vec::new();
             for (i, tree) in trees[..COUNT].iter().enumerate() {
                 let (into, _) = crate::accel::create_accel_in(gpu, store.raw, at, sizes[i].0, vk::AccelerationStructureTypeKHR::BOTTOM_LEVEL)?;
-                jobs.push(Job { number: i as u32, tree: *tree, part, corners: corner, scratch: work, into });
+                jobs.push(Job { mesh: None, number: i as u32, tree: *tree, part, corners: corner, scratch: work, into });
                 at += align(sizes[i].0);
                 work += align(sizes[i].1);
                 corner += align(part.bytes(tree));

@@ -4,12 +4,13 @@
 //! looks what is needed, has all cores grow what is missing, and lets the graphics card build it. What is behind makes
 //! room for what comes. A square never shows two things at once: the new one takes over once it stands.
 
+use super::close::MeshRecord;
 use super::geometry::{Builder, Job, Part};
 use super::land::{Land, Place, CELL};
 use super::merge::{Detail, Merge, TreeRecord};
 use super::pictures::Pictures;
 use super::pool::{Arena, Pool, Span, Spans};
-use super::treegen::{Grower, Kept, Recipe};
+use super::treegen::{Grower, Kept, Plant, Recipe};
 use crate::accel::{create_accel_in, make_instance};
 use crate::gpu::{Buffer, Gpu};
 use anyhow::Result;
@@ -23,6 +24,11 @@ use std::time::Instant;
 
 /// Places for records on the graphics card. Instances name them with 24 bits.
 const RECORDS: usize = 1 << 17;
+const MESHES: usize = 1 << 12;
+/// Trees from close by that all cores may grow in a second besides the rest: each takes some 25 ms.
+const CLOSE_RATE: f32 = 90.0;
+/// At most so many stand as TreeGen grows them for close-ups: each has a quarter of a million triangles.
+const CLOSE_MOST: usize = 32;
 /// Plants and groves that are grown or wait for it at the same time: what all cores finish in a few frames.
 const GROWING: usize = 160;
 /// Per frame at most so many blocks are built, with so many triangles, so that no frame takes long.
@@ -51,9 +57,11 @@ impl Default for Settings {
     }
 }
 
-/// How a square is shown: whole plants (with leaves that fold from close by), or a grove for a ring of distance.
+/// How a square is shown: TreeGen's own close-up plants, whole plants (with leaves that fold from close by), or a grove
+/// for a ring of distance.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
 enum Form {
+    Close,
     Whole { folded: bool },
     Grove(u32),
 }
@@ -89,10 +97,17 @@ struct Grown {
     block: Option<Block>,
 }
 
+/// What rays read of a block: a skeleton, or the triangles of a plant from close by (and how many).
+#[derive(Clone, Copy)]
+enum Record {
+    Tree(TreeRecord),
+    Mesh(MeshRecord, u32),
+}
+
 struct Block {
     stay: Span,
     pass: Option<Span>,
-    record: TreeRecord,
+    record: Record,
     /// What building it takes, once asked: sizes of the finished structures and of their scratch memory.
     sizes: Option<[(u64, u64); 2]>,
 }
@@ -196,6 +211,30 @@ fn grow_all(queue: &(Mutex<(Vec<Task>, bool)>, Condvar), send: &Sender<Grown>, l
                 }
             }
         };
+        if task.form == Form::Close {
+            let place = task.places[0];
+            let recipe = recipes.entry(place.species).or_insert_with(|| Recipe::new(&land.species[place.species as usize]).expect("a known kind"));
+            let mut close = recipe.copy().expect("a copy of a recipe");
+            let plant = (close.set(c"seed", (place.seed & 0xF_FFFF) as f64))
+                .and_then(|_| close.set(c"height", place.height as f64))
+                .and_then(|_| close.set_text(c"detail", c"closeup"))
+                .and_then(|_| close.set(c"resolution", 0.0))
+                .and_then(|_| Plant::grow(&close))
+                .expect("every kind grows");
+            let parts = plant.parts();
+            let (bytes, triangles) = super::close::size(&parts);
+            let stay = memory.spans.lock().unwrap().take(bytes as u64);
+            let block = stay.map(|stay| {
+                let to = unsafe { std::slice::from_raw_parts_mut(memory.bytes.add(stay.offset as usize), bytes) };
+                let flags = land.flags[place.species as usize];
+                let record = super::close::write(&parts, place.species as u32, flags, to).at(memory.address + stay.offset);
+                Block { stay, pass: None, record: Record::Mesh(record, triangles), sizes: None }
+            });
+            if send.send(Grown { owner: task.owner, form: task.form, origin: task.origin, block }).is_err() {
+                return;
+            }
+            continue;
+        }
         merge.clear(task.detail);
         for place in &task.places {
             let kept = keeper.lock().unwrap().get(place);
@@ -232,7 +271,7 @@ fn grow_all(queue: &(Mutex<(Vec<Task>, bool)>, Condvar), send: &Sender<Grown>, l
             let mut none = [0u8; 0];
             let record = merge.write(slice(stay, stay_size), pass.map(|p| slice(p, pass_size)).unwrap_or(&mut none));
             let record = record.at(memory.address + stay.offset, memory.address + pass.map_or(0, |p| p.offset));
-            Block { stay, pass, record, sizes: None }
+            Block { stay, pass, record: Record::Tree(record), sizes: None }
         });
         if send.send(Grown { owner: task.owner, form: task.form, origin: task.origin, block }).is_err() {
             return;
@@ -250,6 +289,8 @@ struct Shape {
 /// A block as it stands on the graphics card.
 struct Standing {
     form: Form,
+    /// TreeGen's own triangles: its record is in the list of meshes.
+    mesh: bool,
     origin: Vec3,
     record: u32,
     stay: Span,
@@ -314,6 +355,12 @@ pub struct Forest {
     pub pictures: Pictures,
     pub records: Buffer,
     free: Vec<u32>,
+    /// of trees from close by
+    pub mesh_records: Buffer,
+    free_meshes: Vec<u32>,
+    /// The camera before, and how fast it goes (m/s).
+    last_eye: Option<(Vec3, Instant)>,
+    speed: f32,
     builder: Builder,
     memory: Buffer,
     spans: Arc<Mutex<Spans>>,
@@ -375,6 +422,10 @@ impl Forest {
             pictures,
             records: gpu.create_buffer((RECORDS * std::mem::size_of::<TreeRecord>()) as u64, storage, MemoryLocation::CpuToGpu, "live records")?,
             free: (0..RECORDS as u32).rev().collect(),
+            mesh_records: gpu.create_buffer((MESHES * std::mem::size_of::<MeshRecord>()) as u64, storage, MemoryLocation::CpuToGpu, "live mesh records")?,
+            free_meshes: (0..MESHES as u32).rev().collect(),
+            last_eye: None,
+            speed: 0.0,
             builder,
             memory,
             spans,
@@ -405,7 +456,7 @@ impl Forest {
             Some(Form::Whole { folded: true }) => distance < 66.0,
             _ => distance < 60.0,
         };
-        let whole_now = matches!(now, Some(Form::Whole { .. }));
+        let whole_now = matches!(now, Some(Form::Whole { .. } | Form::Close));
         if distance < near * if whole_now { 1.08 } else { 1.0 } {
             return Form::Whole { folded };
         }
@@ -423,6 +474,7 @@ impl Forest {
     fn detail(&self, form: Form, pixel: f32) -> Detail {
         let near = self.settings.near;
         match form {
+            Form::Close => Detail::FULL,
             Form::Whole { folded } => Detail { pixel: 0.0, leaf_pixels: self.settings.leaf_pixels, columns: if folded { 3 } else { 2 }, whole: true },
             // (for the middle of the ring)
             Form::Grove(k) => Detail { pixel: pixel * near * 2f32.powi(k as i32) * 1.41, leaf_pixels: self.settings.leaf_pixels, columns: 2, whole: false },
@@ -437,6 +489,14 @@ impl Forest {
     }
 
     fn prepare_inner(&mut self, eye: Vec3, forward: Vec3, pixel: f32) {
+        let now = Instant::now();
+        if let Some((before, then)) = self.last_eye {
+            let dt = (now - then).as_secs_f32();
+            if dt > 1e-4 {
+                self.speed += ((eye - before).length() / dt - self.speed) * (dt * 2.0).min(1.0);
+            }
+        }
+        self.last_eye = Some((eye, now));
         let reach = self.settings.reach;
         let look = forward.xz().normalize_or(Vec2::NEG_Y);
         // Squares to both sides of the picture stay a while. Close ones stand all around: they cast shadows.
@@ -465,6 +525,25 @@ impl Forest {
             }
         }
 
+        // The plants that TreeGen grows for close-ups: as close as all cores can grow them at this speed, and not too many.
+        let close = (CLOSE_RATE / (2.0 * 0.012 * self.speed.max(1.0))).clamp(14.0, 70.0);
+        let mut closest: Vec<(f32, Cell, u16)> = Vec::new();
+        for (&cell, square) in &self.squares {
+            if (middle(cell) - eye.xz()).length() > close + CELL {
+                continue;
+            }
+            for (i, place) in square.places.iter().enumerate() {
+                let d = (place.foot + Vec3::Y * place.height * 0.5).distance(eye);
+                let is_close = square.plants[i].as_ref().is_some_and(|p| p.form == Form::Close);
+                if d < close * if is_close { 1.15 } else { 1.0 } {
+                    // (those that are close already keep their place a little longer)
+                    closest.push((if is_close { d * 0.85 } else { d }, cell, i as u16));
+                }
+            }
+        }
+        closest.sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
+        closest.truncate(CLOSE_MOST);
+        let is_close = |cell: Cell, i: u16| closest.iter().any(|c| c.1 == cell && c.2 == i);
         // What is missing, the most urgent first. (Only those that are handed out become tasks.)
         let mut wanted: Vec<(f32, Owner, Form)> = Vec::new();
         let mut waiting = 0;
@@ -489,8 +568,9 @@ impl Forest {
                     waiting += 1;
                     wanted.push((distance + later, Owner::Grove(cell), form));
                 }
-                Form::Whole { .. } => {
+                Form::Whole { .. } | Form::Close => {
                     for (i, place) in square.places.iter().enumerate() {
+                        let form = if is_close(cell, i as u16) { Form::Close } else { form };
                         if square.plants_coming[i].is_some() || square.plants[i].as_ref().is_some_and(|p| p.form == form) {
                             continue;
                         }
@@ -539,7 +619,11 @@ impl Forest {
     }
 
     fn remove(&mut self, gpu: &Gpu, standing: Standing) {
-        self.free.push(standing.record);
+        if standing.mesh {
+            self.free_meshes.push(standing.record);
+        } else {
+            self.free.push(standing.record);
+        }
         self.spans.lock().unwrap().give(standing.stay);
         for shape in standing.shapes.into_iter().flatten() {
             unsafe { gpu.accel_fn.destroy_acceleration_structure(shape.raw, None) };
@@ -629,7 +713,7 @@ impl Forest {
         for square in self.squares.values_mut() {
             let all_plants = square.plants.iter().all(|p| p.is_some());
             match square.wanted {
-                Some(Form::Whole { .. }) if all_plants => self.leaving.extend(square.grove.take()),
+                Some(Form::Whole { .. } | Form::Close) if all_plants => self.leaving.extend(square.grove.take()),
                 Some(Form::Grove(k)) if square.grove.as_ref().is_some_and(|g| g.form == Form::Grove(k)) => self.leaving.extend(square.plants.iter_mut().filter_map(|p| p.take())),
                 _ => {}
             }
@@ -670,7 +754,29 @@ impl Forest {
                 }
                 continue;
             }
-            let tree = block.record;
+            if let Record::Mesh(mesh, total) = block.record {
+                let sizes = *block.sizes.get_or_insert_with(|| [self.builder.mesh_sizes(gpu, &mesh, total), (0, 0)]);
+                let fits = (triangles == 0 || triangles + total <= TRIANGLES)
+                    && sizes[0].0 + 512 <= self.rough[side].left()
+                    && sizes[0].1 + 512 <= self.scratch.left()
+                    && !self.free_meshes.is_empty();
+                if !fits {
+                    rest.push(Grown { block: Some(block), ..grown });
+                    continue;
+                }
+                self.counts.grown += 1;
+                triangles += total;
+                let record = self.free_meshes.pop().unwrap();
+                super::bake::fill(&mut self.mesh_records, record as usize * std::mem::size_of::<MeshRecord>(), bytemuck::bytes_of(&mesh));
+                let place = self.rough[side].take(sizes[0].0).unwrap() - self.rough[side].buffer.addr;
+                let (into, _) = create_accel_in(gpu, self.rough[side].buffer.raw, place, sizes[0].0, vk::AccelerationStructureTypeKHR::BOTTOM_LEVEL)?;
+                let scratch = self.scratch.take(sizes[0].1).unwrap();
+                self.jobs.push(Job { mesh: Some((mesh, total)), number: record, tree: TreeRecord::default(), part: Part::Leaves, corners: 0, scratch, into });
+                let standing = Standing { form: grown.form, mesh: true, origin: grown.origin, record, stay: block.stay, shapes: [None, None], triangles: total, round_pieces: 0 };
+                self.building.push(Building { owner: grown.owner, standing, pass: None, rough: [None, Some(into)] });
+                continue;
+            }
+            let Record::Tree(tree) = block.record else { unreachable!() };
             let parts = [Part::Limbs, Part::Leaves];
             let more = Part::Leaves.count(&tree);
             let sizes = *block.sizes.get_or_insert_with(|| parts.map(|p| if p.count(&tree) > 0 { self.builder.sizes(gpu, &tree, p) } else { (0, 0) }));
@@ -703,9 +809,9 @@ impl Forest {
                 let (into, _) = create_accel_in(gpu, self.rough[side].buffer.raw, place, sizes[k].0, vk::AccelerationStructureTypeKHR::BOTTOM_LEVEL)?;
                 rough[k] = Some(into);
                 let corners = if part == Part::Leaves { self.corners.take(part.bytes(&tree)).unwrap() } else { 0 };
-                self.jobs.push(Job { number: record, tree, part, corners, scratch: self.scratch.take(sizes[k].1).unwrap(), into });
+                self.jobs.push(Job { mesh: None, number: record, tree, part, corners, scratch: self.scratch.take(sizes[k].1).unwrap(), into });
             }
-            let standing = Standing { form: grown.form, origin: grown.origin, record, stay: block.stay, shapes: [None, None], triangles: more, round_pieces: tree.piece_count };
+            let standing = Standing { form: grown.form, mesh: false, origin: grown.origin, record, stay: block.stay, shapes: [None, None], triangles: more, round_pieces: tree.piece_count };
             self.building.push(Building { owner: grown.owner, standing, pass: block.pass, rough });
         }
         self.ready = rest;
@@ -719,7 +825,7 @@ impl Forest {
         let flags = vk::GeometryInstanceFlagsKHR::TRIANGLE_FACING_CULL_DISABLE;
         for square in self.squares.values() {
             let all_plants = square.plants.iter().all(|p| p.is_some());
-            let show_grove = square.grove.is_some() && !(matches!(square.wanted, Some(Form::Whole { .. })) && all_plants);
+            let show_grove = square.grove.is_some() && !(matches!(square.wanted, Some(Form::Whole { .. } | Form::Close)) && all_plants);
             let (grove, plants) = if show_grove { (square.grove.as_ref(), None) } else { (None, Some(square.plants.iter().flatten())) };
             if grove.is_some() || square.plants.iter().any(|p| p.is_some()) {
                 self.counts.standing += square.places.len();
@@ -728,7 +834,8 @@ impl Forest {
                 self.counts.triangles += now.triangles as u64;
                 self.counts.round_pieces += now.round_pieces as u64;
                 let m = glam::Affine3A::from_translation(now.origin);
-                for (shape, hit) in now.shapes.iter().zip([super::HIT_LIMB, super::HIT_LEAF]) {
+                let hits = if now.mesh { [super::HIT_MESH; 2] } else { [super::HIT_LIMB, super::HIT_LEAF] };
+                for (shape, hit) in now.shapes.iter().zip(hits) {
                     if let Some(shape) = shape {
                         self.instances.push(make_instance(&m, now.record, 1, hit, flags, shape.address));
                     }
@@ -788,7 +895,7 @@ impl Forest {
         self.pictures.destroy(gpu);
         self.builder.destroy(gpu);
         unsafe { gpu.device.destroy_query_pool(self.queries, None) };
-        for b in [&mut self.records, &mut self.memory, &mut self.shapes.buffer, &mut self.scratch.buffer, &mut self.corners.buffer] {
+        for b in [&mut self.records, &mut self.mesh_records, &mut self.memory, &mut self.shapes.buffer, &mut self.scratch.buffer, &mut self.corners.buffer] {
             gpu.destroy_buffer(b);
         }
         for r in &mut self.rough {

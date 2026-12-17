@@ -1,0 +1,11 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+// Is there a leaf where the ray goes through a card or a modelled leaf of a tree from close by?
+#include "live_mesh.glsl"
+hitAttributeEXT vec2 bary;
+
+void main() {
+    LiveMesh m = meshes[gl_InstanceCustomIndexEXT];
+    Corner c = corner(m, bary);
+    if (textureLod(livePictures[LEAF], vec3(c.uv, float(m.look)), pictureLod(c, LEAF)).a < 0.45) ignoreIntersectionEXT;
+}

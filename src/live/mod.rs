@@ -5,6 +5,7 @@
 pub mod bake;
 pub mod bench;
 pub mod check;
+pub mod close;
 pub mod flight;
 pub mod forest;
 pub mod geometry;
@@ -19,3 +20,5 @@ pub mod treegen;
 /// Hit records of the shader binding table (renderer.rs create_rt_pipeline_with).
 pub const HIT_LIMB: u32 = 5;
 pub const HIT_LEAF: u32 = 6;
+/// Trees from close by: TreeGen's own meshes (close.rs)
+pub const HIT_MESH: u32 = 7;

@@ -64,6 +64,12 @@ pub struct Leaf {
     pub pad1: f32,
 }
 
+pub const FOLIAGE_NEEDLES: u32 = 8;
+pub const FOLIAGE_ORGANS: u32 = 64;
+pub const FOLIAGE_BLOOM: u32 = 128;
+pub const FOLIAGE_OUTER_BLOOM: u32 = 256;
+pub const FOLIAGE_OWN_ORGANS: u32 = 1024;
+
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 pub struct Foliage {
@@ -135,6 +141,7 @@ struct RawPart {
     colour: RawImage,
     normal: RawImage,
     orm: RawImage,
+    solid_from: u32,
 }
 
 macro_rules! opaque { ($($name:ident),*) => { $(#[repr(C)] struct $name { _private: [u8; 0] })* } }
@@ -148,6 +155,7 @@ extern "C" {
     fn tg_species_kind(number: u32) -> *const c_char;
     fn tg_recipe_create(species: *const c_char, out: *mut *mut RawRecipe) -> i32;
     fn tg_recipe_destroy(recipe: *mut RawRecipe);
+    fn tg_recipe_copy(recipe: *const RawRecipe, out: *mut *mut RawRecipe) -> i32;
     fn tg_recipe_set_number(recipe: *mut RawRecipe, setting: *const c_char, value: f64) -> i32;
     fn tg_recipe_set_text(recipe: *mut RawRecipe, setting: *const c_char, value: *const c_char) -> i32;
     fn tg_recipe_get_number(recipe: *const RawRecipe, setting: *const c_char, value: *mut f64) -> i32;
@@ -158,6 +166,7 @@ extern "C" {
     fn tg_paint_tree(recipe: *const RawRecipe, out: *mut *mut RawPlant) -> i32;
     fn tg_plant_part(plant: *const RawPlant, number: u32, part: *mut RawPart) -> i32;
     fn tg_plant_destroy(plant: *mut RawPlant);
+    fn tg_plant_part_count(plant: *const RawPlant) -> u32;
 }
 
 fn check(code: i32) -> Result<()> {
@@ -192,6 +201,11 @@ impl Recipe {
         let name = CString::new(species)?;
         let mut raw = std::ptr::null_mut();
         check(unsafe { tg_recipe_create(name.as_ptr(), &mut raw) })?;
+        Ok(Self(raw))
+    }
+    pub fn copy(&self) -> Result<Self> {
+        let mut raw = std::ptr::null_mut();
+        check(unsafe { tg_recipe_copy(self.0, &mut raw) })?;
         Ok(Self(raw))
     }
     pub fn set(&mut self, setting: &CStr, value: f64) -> Result<()> {
@@ -296,6 +310,55 @@ pub fn leaf_cards(recipe: &Recipe) -> Result<LeafCards> {
     cards
 }
 
+/// A part of a plant as TreeGen made it: wood, or leaves.
+pub struct Mesh<'a> {
+    pub positions: &'a [[f32; 3]],
+    pub normals: &'a [[f32; 3]],
+    pub colours: &'a [[f32; 3]],
+    pub uvs: &'a [[f32; 2]],
+    pub indices: &'a [[u32; 3]],
+    /// Triangles from here on are cut out already: leaves that are modelled.
+    pub solid_from: u32,
+    pub is_leaf: bool,
+}
+
+/// A whole plant from TreeGen, with all its triangles.
+pub struct Plant(*mut RawPlant);
+
+impl Plant {
+    pub fn grow(recipe: &Recipe) -> Result<Self> {
+        let mut plant = std::ptr::null_mut();
+        check(unsafe { tg_grow(recipe.0, &mut plant) })?;
+        Ok(Self(plant))
+    }
+    pub fn parts(&self) -> Vec<Mesh<'_>> {
+        (0..unsafe { tg_plant_part_count(self.0) })
+            .filter_map(|k| {
+                let mut part: RawPart = unsafe { std::mem::zeroed() };
+                part.size = std::mem::size_of::<RawPart>() as u32;
+                check(unsafe { tg_plant_part(self.0, k, &mut part) }).ok()?;
+                let list = |start: *const f32, each: usize| unsafe { std::slice::from_raw_parts(start, part.vertex_count as usize * each) };
+                let triangles = (part.index_count / 3) as usize;
+                Some(Mesh {
+                    positions: bytemuck::cast_slice(list(part.positions, 3)),
+                    normals: bytemuck::cast_slice(list(part.normals, 3)),
+                    colours: bytemuck::cast_slice(list(part.colours, 3)),
+                    uvs: bytemuck::cast_slice(list(part.uvs, 2)),
+                    indices: bytemuck::cast_slice(unsafe { std::slice::from_raw_parts(part.indices, triangles * 3) }),
+                    solid_from: part.solid_from / 3,
+                    is_leaf: part.is_leaf != 0,
+                })
+            })
+            .collect()
+    }
+}
+impl Drop for Plant {
+    fn drop(&mut self) {
+        unsafe { tg_plant_destroy(self.0) }
+    }
+}
+unsafe impl Send for Plant {}
+
 /// A picture with its smaller copies, as far as TreeGen made them itself.
 pub struct Picture {
     pub size: u32,
@@ -331,4 +394,44 @@ pub fn paint(recipe: &Recipe) -> Result<[Look; 2]> {
     let looks = look(0).and_then(|bark| Ok([bark, look(1)?]));
     unsafe { tg_plant_destroy(plant) };
     looks
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// What a tree from close by is made of, and what growing it costs (run with --ignored --nocapture).
+    #[test]
+    #[ignore]
+    fn close_up_trees() {
+        unsafe { tg_set_threads_per_plant(1) };
+        let species = tree_species();
+        let start = std::time::Instant::now();
+        let mut totals = [0f64; 4];
+        let count = 24;
+        for i in 0..count {
+            let name = &species[i * 29 % species.len()];
+            let mut recipe = Recipe::new(name).unwrap();
+            recipe.set_text(c"detail", c"closeup").unwrap();
+            recipe.set(c"resolution", 0.0).unwrap();
+            recipe.set(c"seed", (7 + i) as f64).unwrap();
+            let t = std::time::Instant::now();
+            let mut plant = std::ptr::null_mut();
+            check(unsafe { tg_grow(recipe.0, &mut plant) }).unwrap();
+            let ms = t.elapsed().as_secs_f64() * 1000.0;
+            let parts = unsafe { tg_plant_part_count(plant) };
+            let mut line = format!("{name:<28} {ms:>6.1} ms");
+            for k in 0..parts {
+                let mut part: RawPart = unsafe { std::mem::zeroed() };
+                part.size = std::mem::size_of::<RawPart>() as u32;
+                check(unsafe { tg_plant_part(plant, k, &mut part) }).unwrap();
+                line += &format!(" | part {k} {} {:>7} corners {:>7} triangles", if part.is_leaf != 0 { "leaf" } else { "wood" }, part.vertex_count, part.index_count / 3);
+                totals[k.min(1) as usize * 2] += part.vertex_count as f64;
+                totals[k.min(1) as usize * 2 + 1] += part.index_count as f64 / 3.0;
+            }
+            println!("{line}");
+            unsafe { tg_plant_destroy(plant) };
+        }
+        println!("on one thread: {:.1} ms a tree; wood {:.0} corners {:.0} triangles, leaves {:.0} corners {:.0} triangles", start.elapsed().as_secs_f64() * 1000.0 / count as f64, totals[0] / count as f64, totals[1] / count as f64, totals[2] / count as f64, totals[3] / count as f64);
+    }
 }

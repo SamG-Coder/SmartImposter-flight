@@ -2,6 +2,7 @@
 //! as a card of its own. The processor hands over a skeleton and nothing else. A compute shader lays out the leaves
 //! just before the card builds its tree of boxes over them, and what it wrote is forgotten after that.
 
+use super::close::MeshRecord;
 use super::merge::TreeRecord;
 use super::nv::RoundLimbs;
 use crate::accel::triangles_geometry;
@@ -45,8 +46,10 @@ impl Part {
     }
 }
 
-/// One part of a tree to build: `number` is the tree's place in the list of records.
+/// One part of a tree to build: `number` is the tree's place in the list of records. A tree from close by (`mesh`, with
+/// its number of triangles) is built from its own triangles instead.
 pub struct Job {
+    pub mesh: Option<(MeshRecord, u32)>,
     pub number: u32,
     pub tree: TreeRecord,
     pub part: Part,
@@ -112,6 +115,31 @@ impl Builder {
         geometry
     }
 
+    /// The three geometries of a tree from close by: wood is solid; cards and modelled leaves are cut out by their picture.
+    fn mesh_geometries(mesh: &MeshRecord, total: u32) -> [(vk::AccelerationStructureGeometryKHR<'static>, u32); 3] {
+        let counts = mesh.counts(total);
+        [0, 1, 2].map(|k| {
+            let mut g = triangles_geometry(mesh.positions, mesh.vertices, mesh.triangles + mesh.first[k] as u64 * 12);
+            if k > 0 {
+                g = g.flags(vk::GeometryFlagsKHR::NO_DUPLICATE_ANY_HIT_INVOCATION);
+            }
+            (g, counts[k])
+        })
+    }
+
+    /// Bytes of the finished structure of a tree from close by, and of the memory that building it needs.
+    pub fn mesh_sizes(&self, gpu: &Gpu, mesh: &MeshRecord, total: u32) -> (u64, u64) {
+        let parts = Self::mesh_geometries(mesh, total);
+        let geometries = parts.map(|p| p.0);
+        let info = vk::AccelerationStructureBuildGeometryInfoKHR::default()
+            .ty(vk::AccelerationStructureTypeKHR::BOTTOM_LEVEL)
+            .flags(self.flags)
+            .geometries(&geometries);
+        let mut sizes = vk::AccelerationStructureBuildSizesInfoKHR::default();
+        unsafe { gpu.accel_fn.get_acceleration_structure_build_sizes(vk::AccelerationStructureBuildTypeKHR::DEVICE, &info, &parts.map(|p| p.1), &mut sizes) };
+        (sizes.acceleration_structure_size, sizes.build_scratch_size)
+    }
+
     /// Bytes of the finished structure, and of the memory that building it needs.
     pub fn sizes(&self, gpu: &Gpu, tree: &TreeRecord, part: Part) -> (u64, u64) {
         let limbs = RoundLimbs::new(tree.points, tree.pieces);
@@ -133,7 +161,7 @@ impl Builder {
         let d = &gpu.device;
         unsafe {
             d.cmd_bind_pipeline(cb, vk::PipelineBindPoint::COMPUTE, self.cards);
-            for job in jobs.iter().filter(|j| j.part == Part::Leaves) {
+            for job in jobs.iter().filter(|j| j.part == Part::Leaves && j.mesh.is_none()) {
                 let push = Push { trees, corners: job.corners, tree: job.number, pad: 0 };
                 d.cmd_push_constants(cb, self.layout, vk::ShaderStageFlags::COMPUTE, 0, bytemuck::bytes_of(&push));
                 d.cmd_dispatch(cb, job.tree.cards().div_ceil(64), 1, 1);
@@ -148,8 +176,22 @@ impl Builder {
         let limbs: Vec<_> = jobs.iter().map(|j| RoundLimbs::new(j.tree.points, j.tree.pieces)).collect();
         let usages: Vec<_> = jobs.iter().map(|j| [super::masks::usage(Part::Leaves.count(&j.tree))]).collect();
         let mut cuts: Vec<_> = usages.iter().map(|u| Cut::default().usage_counts(u)).collect();
-        let geometries: Vec<_> = jobs.iter().zip(&limbs).zip(&mut cuts).map(|((j, l), c)| [self.geometry(&j.tree, l, c, j.part, j.corners)]).collect();
-        let ranges: Vec<_> = jobs.iter().map(|j| [vk::AccelerationStructureBuildRangeInfoKHR::default().primitive_count(j.part.count(&j.tree))]).collect();
+        let mut geometries: Vec<Vec<vk::AccelerationStructureGeometryKHR>> = Vec::with_capacity(jobs.len());
+        let mut ranges: Vec<Vec<vk::AccelerationStructureBuildRangeInfoKHR>> = Vec::with_capacity(jobs.len());
+        for ((j, l), c) in jobs.iter().zip(&limbs).zip(&mut cuts) {
+            let range = |count| vk::AccelerationStructureBuildRangeInfoKHR::default().primitive_count(count);
+            match &j.mesh {
+                Some((mesh, total)) => {
+                    let parts = Self::mesh_geometries(mesh, *total);
+                    geometries.push(parts.iter().map(|p| p.0).collect());
+                    ranges.push(parts.iter().map(|p| range(p.1)).collect());
+                }
+                None => {
+                    geometries.push(vec![self.geometry(&j.tree, l, c, j.part, j.corners)]);
+                    ranges.push(vec![range(j.part.count(&j.tree))]);
+                }
+            }
+        }
         let infos: Vec<_> = jobs
             .iter()
             .zip(&geometries)
