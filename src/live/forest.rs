@@ -10,7 +10,6 @@ use super::pool::{Arena, Pool, Span, Spans};
 use super::treegen::{Grower, Recipe};
 use crate::accel::{create_accel_in, make_instance};
 use crate::gpu::{Buffer, Gpu};
-use crate::world::World;
 use anyhow::Result;
 use ash::vk;
 use glam::{Vec2, Vec3, Vec3Swizzles};
@@ -27,6 +26,8 @@ const GROWING: usize = 640;
 /// Per frame at most so many trees are built, with so many triangles, so that no frame takes long.
 const BUILDS: usize = 384;
 const TRIANGLES: u32 = 2_400_000;
+/// Whatever is smaller than its distance by this factor is not worth a real plant (some ten pixels).
+const SMALLEST: f32 = 130.0;
 const MB: u64 = 1 << 20;
 
 type Key = ((i32, i32), u16);
@@ -208,9 +209,10 @@ impl Forest {
         let start = Instant::now();
         let pictures = Pictures::new(gpu, &land.species, settings.picture_size)?;
         println!(
-            "Living forest: {} woods of {} kinds of trees. Bark and leaves painted in {:.1} s, {} texels wide",
+            "Living forest: {} woods of {} kinds of trees and {} of bushes. Bark and leaves painted in {:.1} s, {} texels wide",
             land.woods.len(),
-            land.species.len(),
+            land.tree_kinds,
+            land.species.len() - land.tree_kinds,
             start.elapsed().as_secs_f32(),
             pictures.size
         );
@@ -220,7 +222,7 @@ impl Forest {
         let mut skeletons = Pool::new(gpu, 3072 * MB, input, MemoryLocation::CpuToGpu, "live skeletons")?;
         let skeleton_spans = Arc::new(Mutex::new(Spans::new(3072 * MB)));
         let access = Skeletons { spans: skeleton_spans.clone(), memory: skeletons.buffer.mapped().as_mut_ptr(), address: skeletons.buffer.addr };
-        let mut builder = Builder::new(gpu)?;
+        let mut builder = Builder::new(gpu, pictures.masks.map)?;
         builder.flags = vk::BuildAccelerationStructureFlagsKHR::PREFER_FAST_TRACE | vk::BuildAccelerationStructureFlagsKHR::ALLOW_COMPACTION;
         let queries = unsafe {
             let info = vk::QueryPoolCreateInfo::default().query_type(vk::QueryType::ACCELERATION_STRUCTURE_COMPACTED_SIZE_KHR).query_count(2 * BUILDS as u32);
@@ -266,7 +268,7 @@ impl Forest {
     }
 
     /// While the last frame is still being drawn: which trees are needed, and which are not any more.
-    pub fn prepare(&mut self, world: &World, eye: Vec3, forward: Vec3, pixel: f32) {
+    pub fn prepare(&mut self, eye: Vec3, forward: Vec3, pixel: f32) {
         let reach = self.settings.reach;
         let look = forward.xz().normalize_or(Vec2::NEG_Y);
         // Trees to both sides of the picture stay a while. Close ones stand all around: they cast shadows.
@@ -282,18 +284,13 @@ impl Forest {
         for cell in gone {
             self.leaving.extend(self.cells.remove(&cell).unwrap().into_iter().filter_map(|tree| tree.now));
         }
-        let ground = |x: f32, z: f32| {
-            let y = world.height_at(x, z);
-            let slope = (world.height_at(x + 2.0, z) - world.height_at(x - 2.0, z)).hypot(world.height_at(x, z + 2.0) - world.height_at(x, z - 2.0)) / 4.0;
-            (slope < 0.75 && world.surface_at(x, z) - y < 0.02).then_some(y)
-        };
         let home = (eye.xz() / CELL).floor();
         let n = (reach / CELL).ceil() as i32 + 1;
         for z in -n..=n {
             for x in -n..=n {
                 let cell = (home.x as i32 + x, home.y as i32 + z);
                 if !self.cells.contains_key(&cell) && in_sight(middle(cell), 0.0) {
-                    let trees = self.land.plant(cell, &ground).into_iter().map(|place| Tree { place, now: None, coming: None }).collect();
+                    let trees = self.land.plant(cell).into_iter().map(|place| Tree { place, now: None, coming: None }).collect();
                     self.cells.insert(cell, trees);
                 }
             }
@@ -304,7 +301,7 @@ impl Forest {
         for (&cell, trees) in &self.cells {
             for (i, tree) in trees.iter().enumerate() {
                 let distance = (tree.place.foot + Vec3::Y * tree.place.height * 0.5).distance(eye);
-                if distance > reach || tree.coming.is_some() {
+                if distance > reach.min(tree.place.height * SMALLEST) || tree.coming.is_some() {
                     continue;
                 }
                 let detail = self.detail(distance, pixel);

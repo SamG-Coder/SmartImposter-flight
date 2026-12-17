@@ -9,8 +9,8 @@ pub const ROUND_LIMBS: &CStr = c"VK_NV_ray_tracing_linear_swept_spheres";
 const FEATURES: vk::StructureType = vk::StructureType::from_raw(1000429008);
 const GEOMETRY: vk::StructureType = vk::StructureType::from_raw(1000429009);
 const LINEAR_SWEPT_SPHERES: vk::GeometryTypeKHR = vk::GeometryTypeKHR::from_raw(1000429005);
-/// `VkPipelineCreateFlags2`: rays may meet such pieces.
-pub const PIPELINE_ALLOW_ROUND_LIMBS: u64 = 0x2_0000_0000;
+/// `VkPipelineCreateFlags2`: rays may meet such pieces, and leaves with masks (masks.rs).
+pub const PIPELINE_FLAGS: u64 = 0x2_0000_0000 | 0x0100_0000;
 
 #[repr(C)]
 pub struct RoundLimbFeatures {

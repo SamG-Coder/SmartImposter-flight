@@ -68,6 +68,7 @@ pub struct Gpu {
     pub queue: vk::Queue,
     pub swapchain_fn: ash::khr::swapchain::Device,
     pub accel_fn: ash::khr::acceleration_structure::Device,
+    pub mask_fn: ash::ext::opacity_micromap::Device,
     pub rt_fn: ash::khr::ray_tracing_pipeline::Device,
     pub rt: RtProps,
     pub allocator: ManuallyDrop<Mutex<Allocator>>,
@@ -76,7 +77,7 @@ pub struct Gpu {
     pub timestamp_period: f32,
     /// VK_NV_ray_tracing_invocation_reorder enabled (Shader Execution Reordering).
     pub ser: bool,
-    /// limbs of living trees are met in hardware (live/nv.rs)
+    /// limbs of living trees are met in hardware (live/nv.rs), and leaves are cut out there (live/masks.rs)
     pub round_limbs: bool,
 }
 
@@ -219,7 +220,7 @@ impl Gpu {
             let mut rt_f = vk::PhysicalDeviceRayTracingPipelineFeaturesKHR::default().ray_tracing_pipeline(true);
             let mut ser_f = vk::PhysicalDeviceRayTracingInvocationReorderFeaturesNV::default().ray_tracing_invocation_reorder(true);
             let has = |name: &CStr| avail_dev.iter().any(|a| a.extension_name_as_c_str().is_ok_and(|n| n == name));
-            let round_limbs = has(crate::live::nv::ROUND_LIMBS);
+            let round_limbs = has(crate::live::nv::ROUND_LIMBS) && has(ash::ext::opacity_micromap::NAME);
             let mut limb_f = crate::live::nv::RoundLimbFeatures::on();
             let mut f2 = vk::PhysicalDeviceFeatures2::default()
                 .features(vk::PhysicalDeviceFeatures::default().shader_int64(true).shader_clip_distance(true))
@@ -230,9 +231,10 @@ impl Gpu {
             if ser {
                 f2 = f2.push_next(&mut ser_f);
             }
+            let mut masks = vk::PhysicalDeviceOpacityMicromapFeaturesEXT::default().micromap(true);
             let mut more_flags = vk::PhysicalDeviceMaintenance5FeaturesKHR::default().maintenance5(true);
             if round_limbs {
-                f2 = f2.push_next(&mut limb_f).push_next(&mut more_flags);
+                f2 = f2.push_next(&mut limb_f).push_next(&mut more_flags).push_next(&mut masks);
             }
             if prof_clock {
                 f2 = f2.push_next(&mut clock_f);
@@ -255,6 +257,7 @@ impl Gpu {
             }
             if round_limbs {
                 ext_ptrs.push(crate::live::nv::ROUND_LIMBS.as_ptr());
+                ext_ptrs.push(ash::ext::opacity_micromap::NAME.as_ptr());
                 ext_ptrs.push(c"VK_KHR_maintenance5".as_ptr()); // 64 flags for pipelines
             }
             if prof_clock {
@@ -288,6 +291,7 @@ impl Gpu {
             Ok(Self {
                 swapchain_fn: ash::khr::swapchain::Device::new(&instance, &device),
                 accel_fn: ash::khr::acceleration_structure::Device::new(&instance, &device),
+                mask_fn: ash::ext::opacity_micromap::Device::new(&instance, &device),
                 rt_fn: ash::khr::ray_tracing_pipeline::Device::new(&instance, &device),
                 entry,
                 instance,

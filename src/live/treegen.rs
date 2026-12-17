@@ -167,14 +167,19 @@ fn check(code: i32) -> Result<()> {
     Ok(())
 }
 
-/// Every tree that TreeGen knows, by name.
-pub fn tree_species() -> Vec<String> {
+/// Every plant of a kind that TreeGen knows, by name.
+pub fn species_of(kind: &str) -> Vec<String> {
     let text = |p: *const c_char| unsafe { CStr::from_ptr(p) }.to_string_lossy().into_owned();
     unsafe { tg_set_threads_per_plant(1) };
     (0..unsafe { tg_species_count() })
-        .filter(|&i| text(unsafe { tg_species_kind(i) }) == "tree")
+        .filter(|&i| text(unsafe { tg_species_kind(i) }) == kind)
         .map(|i| text(unsafe { tg_species_name(i) }))
         .collect()
+}
+
+/// Every tree that TreeGen knows, by name.
+pub fn tree_species() -> Vec<String> {
+    species_of("tree")
 }
 
 /// What one tree is grown from.

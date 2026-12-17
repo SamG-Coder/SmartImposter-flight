@@ -8,6 +8,7 @@ pub mod check;
 pub mod forest;
 pub mod geometry;
 pub mod land;
+pub mod masks;
 pub mod nv;
 pub mod pictures;
 pub mod pool;

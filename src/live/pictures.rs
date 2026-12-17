@@ -2,6 +2,7 @@
 //! layer of one image. Nothing of it is read from disk.
 
 use super::bench::on_all_cores;
+use super::masks::{cut, Masks};
 use super::treegen::{paint, Picture, Recipe};
 use crate::gpu::{Gpu, Image};
 use anyhow::Result;
@@ -12,6 +13,7 @@ use std::ffi::CStr;
 /// Colour of bark, its normals, colour of leaves, their normals: the order of `livePictures` in live_hit.glsl.
 pub struct Pictures {
     pub images: [Image; 4],
+    pub masks: Masks,
     pub size: u32,
 }
 
@@ -46,12 +48,14 @@ impl Pictures {
         let each: u64 = (0..mips).map(|m| (size as u64 >> m).pow(2)).sum();
         const BATCH: usize = 32;
         let mut staging = gpu.create_buffer(each * 4 * BATCH as u64, vk::BufferUsageFlags::TRANSFER_SRC, MemoryLocation::CpuToGpu, "live pictures staging")?;
+        let mut cuts = Vec::new();
         for (b, names) in species.chunks(BATCH).enumerate() {
             let painted = on_all_cores(names.len(), || (), |_, i| blocks(&names[i], size, mips)).into_iter().collect::<Result<Vec<_>>>()?;
             let mut copies: [Vec<vk::BufferImageCopy>; 4] = Default::default();
             let mut at = 0;
-            for (i, pictures) in painted.iter().enumerate() {
-                for (copies, levels) in copies.iter_mut().zip(pictures) {
+            for (i, (pictures, mask)) in painted.into_iter().enumerate() {
+                cuts.push(mask);
+                for (copies, levels) in copies.iter_mut().zip(&pictures) {
                     for (mip, bytes) in levels.iter().enumerate() {
                         staging.mapped()[at..at + bytes.len()].copy_from_slice(bytes);
                         let side = size >> mip;
@@ -78,18 +82,19 @@ impl Pictures {
         }
         gpu.destroy_buffer(&mut staging);
         turn(vk::ImageLayout::TRANSFER_DST_OPTIMAL, vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL, vk::AccessFlags2::TRANSFER_WRITE, vk::AccessFlags2::SHADER_READ)?;
-        Ok(Self { images, size })
+        Ok(Self { images, masks: Masks::new(gpu, &cuts)?, size })
     }
 
     pub fn destroy(&mut self, gpu: &Gpu) {
         for image in &mut self.images {
             gpu.destroy_image(image);
         }
+        self.masks.destroy(gpu);
     }
 }
 
-/// All four pictures of a kind of tree, compressed, with their smaller copies.
-fn blocks(species: &str, size: u32, mips: u32) -> Result<[Vec<Vec<u8>>; 4]> {
+/// All four pictures of a kind of tree, compressed, with their smaller copies, and the masks of its leaves.
+fn blocks(species: &str, size: u32, mips: u32) -> Result<([Vec<Vec<u8>>; 4], Vec<u8>)> {
     const RESOLUTION: &CStr = c"resolution";
     let mut recipe = Recipe::new(species)?;
     recipe.set(RESOLUTION, size as f64)?;
@@ -102,7 +107,8 @@ fn blocks(species: &str, size: u32, mips: u32) -> Result<[Vec<Vec<u8>>; 4]> {
         }
     }
     colour.levels.truncate(1);
-    Ok([shrink(colour, mips, false), shrink(bark.normal, mips, true), shrink(leaf.colour, mips, false), shrink(leaf.normal, mips, true)])
+    let mask = cut(&leaf.colour.levels[0], size as usize);
+    Ok(([shrink(colour, mips, false), shrink(bark.normal, mips, true), shrink(leaf.colour, mips, false), shrink(leaf.normal, mips, true)], mask))
 }
 
 /// Compresses a picture and all its smaller copies. TreeGen's own ones keep thin needles.

@@ -1,206 +1,206 @@
-United States, cool mountains	Mountain Maple	Water Birch	Limber Pine	Canyon Live Oak	Heart-leaved Paper Birch	Balsam Fir	White Spruce	Western Hemlock	Ponderosa Pine	Sugar Pine
-United States, cool mountains	Great Basin Bristlecone Pine	Rocky Mountain Bristlecone Pine	Sourwood	Quaking Aspen	Tamarack	Subalpine Fir	Alaska Yellow Cedar	Jeffrey Pine	Western White Pine	Western Larch
-United States, cool mountains	Gambel Oak	Striped Maple	Silver Birch	Black Spruce	Paper Birch	California Black Oak	Eastern White Pine	Engelmann Spruce	Douglas Fir
-United States, cool mountains	Rocky Mountain Juniper	Whitebark Pine	Blue Spruce	Mexican White Oak	Coulter Pine	Red Spruce	Lodgepole Pine	White Fir	Noble Fir
-United States, cool mountains	American Mountain Ash	Bigtooth Maple	Jack Pine	Grey Alder	Sweet Birch	Chestnut Oak	Red Pine	Pacific Silver Fir	Giant Sequoia
-United States, rainforest	Black Mangrove	Sea Grape	Red Mangrove	Vine Maple	Gumbo Limbo	Cuban Royal Palm	Alaska Yellow Cedar	Western Hemlock	Western Redcedar	Coast Redwood	Douglas Fir	Sitka Spruce
-United States, dry country	Coastal Sandalwood	Blue Palo Verde	Rocky Mountain Juniper	Torrey Pine	Monterey Cypress	Canyon Live Oak	Black Locust	Southern Red Oak	Shortleaf Pine
-United States, dry country	Staghorn Sumac	Desert Ironwood	Two-needle Pinyon	American Hophornbeam	Virginia Pine	California Fan Palm	Coulter Pine	Fremont Cottonwood	Longleaf Pine
-United States, dry country	Sweet Orange	Great Basin Bristlecone Pine	Chalk Maple	Coast Live Oak	Gumbo Limbo	Mexican White Oak	Valley Oak	Rock Elm	Radiata Pine
-United States, dry country	Joshua Tree	Gambel Oak	Blue Oak	Knobcone Pine	Jack Pine	Gray Pine	Chinkapin Oak	Black Oak	Jeffrey Pine
-United States, dry country	Velvet Mesquite	California Buckeye	Bigtooth Maple	Limber Pine	Post Oak	Bur Oak	Mockernut Hickory	Scarlet Oak	Ponderosa Pine
-United States, river woods	Black Mangrove	Pacific Dogwood	California Fan Palm	Kentucky Coffeetree	Sugarberry	Water Oak	American Elm	Water Tupelo	Eastern Cottonwood	Cherrybark Oak
-United States, river woods	White Mangrove	Sweetbay Magnolia	Northern Catalpa	River Birch	Black Ash	Swamp White Oak	Silver Maple	American Sycamore	Black Maple	Balsam Poplar
-United States, river woods	Red Mangrove	Boxelder	Black Tupelo	Bald Cypress	Honey Locust	Slippery Elm	Pin Oak	Red Alder	Western Redcedar
-United States, river woods	Blue Palo Verde	Peachleaf Willow	Black Willow	Tamarack	Atlantic White Cedar	Green Ash	Fremont Cottonwood	Shellbark Hickory	Shumard Oak
-United States, river woods	Water Birch	American Persimmon	Grey Alder	Paper Birch	Black Walnut	White Alder	American Basswood	Pumpkin Ash	Slash Pine
-United States, river woods	Red Maple	Black Spruce	Sweetgum	Overcup Oak	Valley Oak	Cuban Royal Palm	Willow Oak	Pecan	Pacific Silver Fir
-United States, woodland	Coastal Sandalwood	Vine Maple	Beach Calophyllum	Post Oak	River Birch	Chinkapin Oak	Red Spruce	American Beech	Radiata Pine	Giant Sequoia
-United States, woodland	Buttonwood	California Buckeye	Coast Live Oak	Bishop Pine	Garry Oak	Sweet Birch	Bigtooth Aspen	Scarlet Oak	White Fir	Sugar Pine
-United States, woodland	Black Mangrove	American Mountain Ash	Sourwood	Pitch Pine	Heart-leaved Paper Birch	Slippery Elm	Rock Elm	Red Alder	Western Redcedar	Grand Fir
-United States, woodland	Sweet Orange	Red Maple	American Holly	Florida Maple	Hackberry	Green Ash	Bitternut Hickory	Shellbark Hickory	Shumard Oak	Western Larch
-United States, woodland	Apple Tree	American Hornbeam	Northern White Cedar	Quaking Aspen	Black Locust	Subalpine Fir	American Basswood	Shagbark Hickory	Slash Pine	Balsam Poplar
-United States, woodland	Pagoda Dogwood	Pacific Dogwood	Monterey Cypress	Southern Live Oak	Bald Cypress	California Black Oak	Chestnut Oak	Bigleaf Maple	Pacific Silver Fir
-United States, woodland	Sea Hibiscus	Striped Maple	Virginia Pine	Northern Catalpa	Northern Red Oak	White Alder	Black Oak	Shortleaf Pine	Ponderosa Pine
-United States, woodland	Sea Grape	Chalk Maple	Eastern Redcedar	Mexican White Oak	Paper Birch	Mockernut Hickory	Yellow Birch	Red Pine	Western White Pine
-United States, woodland	Mountain Maple	Sweetbay Magnolia	Gumbo Limbo	Black Tupelo	Black Ash	Cuban Royal Palm	White Spruce	White Ash	Loblolly Pine
-United States, woodland	Serviceberry	Blue Oak	Silver Birch	Gray Pine	Atlantic White Cedar	American Elm	Black Cherry	Pumpkin Ash	Coast Redwood
-United States, woodland	Velvet Mesquite	Gray Birch	Blue Spruce	Butternut	Sugar Maple	White Oak	Alaska Yellow Cedar	Eastern Cottonwood	Douglas Fir
-United States, woodland	Flowering Dogwood	Torrey Pine	Southern Magnolia	Sweetgum	Black Walnut	Silver Maple	Eastern White Pine	Western Hemlock	Sitka Spruce
-United States, woodland	Eastern Redbud	American Hophornbeam	Jack Pine	Bur Oak	Valley Oak	Pin Oak	American Sycamore	Black Maple	Cherrybark Oak
-United States, woodland	Red Mangrove	Sassafras	American Persimmon	Kentucky Coffeetree	Water Oak	Southern Red Oak	Eastern Hemlock	American Tulip Tree	Noble Fir
-United States, orchards	Sweet Orange	Apple Tree	Kentucky Coffeetree	Hackberry	Honey Locust	American Elm	Pecan	Radiata Pine
-Canada, cool mountains	Mountain Maple	Water Birch	Limber Pine	Downy Birch	Grey Alder	Paper Birch	Subalpine Fir	Alaska Yellow Cedar	Red Pine	Pacific Silver Fir	Douglas Fir
-Canada, cool mountains	Rocky Mountain Juniper	Striped Maple	Silver Birch	Quaking Aspen	Heart-leaved Paper Birch	Sweet Birch	Red Spruce	Eastern White Pine	Western Hemlock	Ponderosa Pine	Western Larch
-Canada, cool mountains	American Mountain Ash	Whitebark Pine	Jack Pine	Black Spruce	Tamarack	Balsam Fir	White Spruce	Lodgepole Pine	Engelmann Spruce	Western White Pine
-Canada, rainforest	Vine Maple	Alaska Yellow Cedar	Western Hemlock	Western Redcedar	Douglas Fir	Sitka Spruce
-Canada, dry country	Staghorn Sumac	Rocky Mountain Juniper	American Hophornbeam	Limber Pine	Jack Pine	Bur Oak	Chinkapin Oak	Mockernut Hickory	Rock Elm	Black Oak	Ponderosa Pine
-Canada, river woods	Water Birch	Boxelder	Black Spruce	Grey Alder	Paper Birch	Swamp White Oak	American Elm	American Basswood	Shellbark Hickory	Western Redcedar	Balsam Poplar
-Canada, river woods	Red Maple	Peachleaf Willow	Black Tupelo	Kentucky Coffeetree	Black Ash	Slippery Elm	Silver Maple	American Sycamore	Eastern Cottonwood	Shumard Oak
-Canada, river woods	Pacific Dogwood	Downy Birch	Black Willow	Tamarack	Black Walnut	Green Ash	Pin Oak	Red Alder	Black Maple	Pacific Silver Fir
-Canada, woodland	Pagoda Dogwood	Pacific Dogwood	Jack Pine	Heart-leaved Paper Birch	Sweet Birch	Pin Oak	White Spruce	Shellbark Hickory	American Tulip Tree	Grand Fir
-Canada, woodland	Mountain Maple	Striped Maple	Pitch Pine	Hackberry	Slippery Elm	Red Spruce	Black Cherry	Shagbark Hickory	Western Redcedar	Western Larch
-Canada, woodland	Serviceberry	Gray Birch	Quaking Aspen	Northern Red Oak	Green Ash	Bigtooth Aspen	Alaska Yellow Cedar	Bigleaf Maple	Shumard Oak	Balsam Poplar
-Canada, woodland	Flowering Dogwood	American Hophornbeam	Black Tupelo	Paper Birch	Subalpine Fir	Rock Elm	Eastern White Pine	Red Pine	Pacific Silver Fir
-Canada, woodland	Vine Maple	Sassafras	Butternut	Black Ash	Mockernut Hickory	Bitternut Hickory	American Sycamore	White Ash	Ponderosa Pine
-Canada, woodland	American Mountain Ash	Northern White Cedar	Bur Oak	Sugar Maple	American Elm	American Basswood	Eastern Hemlock	Eastern Cottonwood	Western White Pine
-Canada, woodland	Red Maple	Eastern Redcedar	Kentucky Coffeetree	Black Walnut	White Oak	Black Oak	American Beech	Western Hemlock	Douglas Fir
-Canada, woodland	American Hornbeam	Silver Birch	Garry Oak	Chinkapin Oak	Silver Maple	Yellow Birch	Red Alder	Black Maple	Sitka Spruce
-Mexico, cool mountains	Geonoma undata	Rocky Mountain Juniper	Bigtooth Maple	Andean Podocarp	Quaking Aspen	Coulter Pine	California Black Oak	Lodgepole Pine	Engelmann Spruce	Sacred Fir	Sugar Pine
-Mexico, cool mountains	Gambel Oak	Mexican Blue Pine	White Sapote	Canyon Live Oak	Mexican White Oak	Mexican Weeping Pine	Andean Alder	Jeffrey Pine	White Fir	Douglas Fir
-Mexico, rainforest	Geonoma undata	Bactris major	Sea Grape	Red Mangrove	Attalea butyracea	Yellow Mombin	Sapodilla	Pink Trumpet Tree	Balsam of Peru	Cuban Royal Palm	Bigleaf Mahogany	Douglas Fir
-Mexico, rainforest	Black Mangrove	Sugar Apple	Guava	Soursop	Black Sapote	Gumbo Limbo	Trumpet Tree	Balsa	Guanacaste	Wild Fig	Kapok
-Mexico, dry country	Bactris major	Vachellia macracantha	Velvet Mesquite	Gambel Oak	Buttercup Tree	Handroanthus chrysanthus	Coast Live Oak	Canyon Live Oak	Guanacaste	Fremont Cottonwood
-Mexico, dry country	Sugar Apple	Joshua Tree	Blue Palo Verde	Rocky Mountain Juniper	Mexican Blue Pine	American Hophornbeam	Knobcone Pine	California Fan Palm	Coulter Pine	Radiata Pine
-Mexico, dry country	Nance	Sandpaper Tree	Desert Ironwood	Palo Santo	Bigtooth Maple	Pink Lapacho	Gumbo Limbo	Mexican White Oak	Chinkapin Oak	Jeffrey Pine
-Mexico, river woods	Black Mangrove	Red Mangrove	Guiana Chestnut	Boxelder	California Fan Palm	Black Willow	Sweetgum	Sugarberry	White Alder	Cuban Royal Palm	Fremont Cottonwood	American Basswood	Pecan
-Mexico, river woods	White Mangrove	Blue Palo Verde	Genip Tree	Humboldt Willow	Black Tupelo	Balsa	Bald Cypress	Honey Locust	Andean Alder	American Elm	Spanish Cedar	Wild Fig	Eastern Cottonwood
-Mexico, woodland	Geonoma undata	Vachellia macracantha	Avocado Tree	American Hophornbeam	Andean Podocarp	Trumpet Tree	Sweetgum	West Indian Locust	White Ash	Sugar Pine
-Mexico, woodland	Buttonwood	Sea Grape	Palo Santo	Attalea butyracea	Black Sapote	Quaking Aspen	Bald Cypress	Cuban Royal Palm	Eastern Cottonwood
-Mexico, woodland	Black Mangrove	Velvet Mesquite	Golden Wonder Tree	Pink Lapacho	Yellow Mombin	Mexican White Oak	Chinkapin Oak	American Elm	Bigleaf Mahogany
-Mexico, woodland	Bactris major	Flowering Dogwood	Buttercup Tree	Genip Tree	Eastern Redcedar	Pink Trumpet Tree	Mexican Weeping Pine	Spanish Cedar	Radiata Pine
-Mexico, woodland	Nance	Eastern Redbud	Mexican Blue Pine	Coast Live Oak	Gumbo Limbo	Black Tupelo	California Black Oak	American Basswood	White Fir
-Mexico, woodland	Sea Hibiscus	Red Mangrove	Handroanthus chrysanthus	Ant Tree	Bishop Pine	Balsam of Peru	White Alder	Shagbark Hickory	Douglas Fir
-Mexico, orchards	Guava	Soursop	Avocado Tree	White Sapote	Sapodilla	Honey Locust	American Elm	Pecan	Radiata Pine
-Australia, cool mountains	Snow Gum	Silver Wattle	Broad-leaved Peppermint	Candlebark	Narrow-leaved Peppermint	Red Stringybark	Mountain Gum	Alpine Ash	Mountain Ash Eucalypt
-Australia, rainforest	Grey Mangrove	Tasmanian Tree Fern	Lilly Pilly	Coconut Palm	Loop-root Mangrove	Malay Apple	Illawarra Flame Tree	Indian Almond	Moreton Bay Fig	Java Plum	Wollemi Pine	Bunya Pine	Queensland Kauri	Tallowwood	Rose Gum	Mountain Ash Eucalypt
-Australia, dry country	Lemon Tree	Firewood Banksia	Golden Wattle	Old Man Banksia	Sheoak	Black Box	Ghost Gum	Grey Box	Blakely’s Red Gum	Broad-leaved Ironbark	Mugga Ironbark	Red Stringybark	Jarrah
-Australia, dry country	Red Mallee	Mulga	Coral Gum	Australian Boab	Desert Oak	Yellow Gum	Broad-leaved Peppermint	Wandoo	Salmon Gum	White Box	Sugar Gum	River Red Gum
-Australia, river woods	Grey Mangrove	Tasmanian Tree Fern	Swamp Paperbark	Narrow-leaved Paperbark	Swamp Immortelle	Black Box	Broad-leaved Paperbark	Loop-root Mangrove	Swamp Gum	Rough-barked Apple	Java Plum	Blackwood	River Red Gum	Manna Gum
-Australia, woodland	Grey Mangrove	Swamp Paperbark	Scribbly Gum	Loop-root Mangrove	Grey Box	Broad-leaved Ironbark	Rough-barked Apple	Mountain Gum	Jarrah	Sydney Blue Gum	Mountain Ash Eucalypt
-Australia, woodland	Lemon Tree	Golden Wattle	Beach Calophyllum	Silver Wattle	Wandoo	White Box	Blackwood	Marri	Forest Red Gum	Messmate
-Australia, woodland	Tasmanian Tree Fern	Old Man Banksia	Swamp Immortelle	Brown Stringybark	Blakely’s Red Gum	Red Bloodwood	Sugar Gum	Manna Gum	Lemon-scented Gum	Blackbutt
-Australia, woodland	Dwarf Apple	Snow Gum	Sheoak	Yellow Gum	Candlebark	Sydney Red Gum	Silky Oak	Bunya Pine	Mountain Grey Gum	Rose Gum
-Australia, woodland	Sea Hibiscus	Coast Banksia	Lilly Pilly	Indian Beech	Salmon Gum	Yellow Box	Red Stringybark	Tasmanian Blue Gum	Yellow Tingle	Red Tingle
-Australia, woodland	Firewood Banksia	Red Flowering Gum	Broad-leaved Paperbark	Illawarra Flame Tree	Indian Almond	Mugga Ironbark	River Red Gum	Queensland Kauri	Spotted Gum	Alpine Ash
-Australia, woodland	Coastal Tea Tree	Fish Poison Tree	Coconut Palm	Swamp Gum	Moreton Bay Fig	Narrow-leaved Peppermint	Norfolk Island Pine	Grey Ironbark	Tallowwood	Karri
-Japan, cool mountains	Chinese Fringetree	Red Snakebark Maple	Japanese White Pine	Silver Birch	Mongolian Oak	Katsura	Japanese Hop Hornbeam	Japanese Emperor Oak	Japanese Beech	Hinoki Cypress	Korean Pine	Japanese Cedar
-Japan, cool mountains	Fullmoon Maple	Japanese Cherry	Japanese Hornbeam	Erman’s Birch	Japanese Cherry Birch	European Aspen	Japanese Umbrella Pine	Japanese Red Pine	Japanese Hemlock	Monarch Birch	Japanese Larch	Japanese Fir
-Japan, river woods	Grey Mangrove	Chinese Fringetree	Goat Willow	Bird Cherry	Chinese Tallow Tree	Loop-root Mangrove	Japanese Red Maple	Katsura
-Japan, woodland	Grey Mangrove	Tatar Maple	Fullmoon Maple	Red Snakebark Maple	Japanese Cherry	Silver Birch	Japanese Blue Oak	Katsura	Japanese Emperor Oak	Japanese Hemlock	Japanese Larch
-Japan, woodland	Japanese Maple	Kousa Dogwood	Goat Willow	Japanese Stewartia	Loop-root Mangrove	Indian Beech	Japanese Red Maple	European Aspen	Japanese Red Pine	Hinoki Cypress	Japanese Cedar
-Japan, woodland	Star Magnolia	Chinese Fringetree	Japanese Snowbell	Beach Calophyllum	Japanese Evergreen Oak	Japanese Zelkova	Mongolian Oak	Sawtooth Oak	Japanese Linden	Japanese Elm	Japanese Fir
-Japan, woodland	Sea Hibiscus	Persian Silk Tree	Fish Poison Tree	Bird Cherry	Shantung Maple	Erman’s Birch	Japanese Cherry Birch	Japanese Hop Hornbeam	Camphor Tree	Monarch Birch
-Japan, woodland	Cherry Bloom	Japanese Black Pine	Kobushi Magnolia	Chinese Tallow Tree	Japanese Hornbeam	Konara Oak	Indian Almond	Japanese Umbrella Pine	Japanese Beech	Korean Pine
-Japan, orchards	Star Magnolia	Kousa Dogwood	Japanese Snowbell	Kobushi Magnolia	Japanese Stewartia	Japanese Evergreen Oak	Japanese White Pine	Chinese Elm	Japanese Zelkova
-China, cool mountains	Himalayan Rhododendron	Tibetan Cherry	Himalayan Birch	Scots Pine	Mongolian Oak	Katsura	Chinese Toon	Chinese Zelkova	Chinese Tulip Tree	Korean Pine	Japanese Cedar
-China, cool mountains	Chinese Fringetree	Paperbark Maple	Silver Birch	Erman’s Birch	Cappadocian Maple	European Aspen	Japanese Emperor Oak	Deodar Cedar	Siberian Fir	Chir Pine	West Himalayan Spruce
-China, cool mountains	Windmill Palm	Korean Maple	Dove Tree	Lacebark Pine	Chinese Pine	Japanese Hop Hornbeam	Japanese Red Pine	Siberian Larch	Himalayan Maple	Himalayan Blue Pine
-China, rainforest	Grey Mangrove	Indian Gooseberry	Rose Apple	Flame of the Forest	Mango	Rambutan	Indian Almond	Chinese Wingnut	Java Plum	Sal
-China, dry country	Ber Tree	Sweet Orange	Mediterranean Olive	Tatar Maple	Orchid Tree	Indian Gooseberry	Golden Rain Tree	Flame of the Forest	Shantung Maple	Dahurian Birch	Siberian Elm	Chinese Pine	Chir Pine
-China, river woods	Grey Mangrove	Chinese Fringetree	Bay Willow	Goat Willow	Weeping Willow	Bird Cherry	Chinese Tallow Tree	Lombardy	Manchurian Birch	Katsura	White Willow	Chinese Wingnut	Java Plum	White Poplar	Dawn Redwood
-China, woodland	Grey Mangrove	Tatar Maple	Orchid Tree	Flame of the Forest	Bird Cherry	Ginkgo	Lacebark Pine	European Aspen	Chinese Zelkova	Korean Pine
-China, woodland	Peach Tree	Cherry Plum	Paperbark Maple	European Rowan	Chinese Tallow Tree	Empress Tree	Konara Oak	Sawtooth Oak	Deodar Cedar	Himalayan Blue Pine
-China, woodland	Apricot Tree	Chinese Quince	Bay Willow	Chinese Pistache	Japanese Evergreen Oak	Dove Tree	Japanese Blue Oak	Japanese Hop Hornbeam	White Poplar	Sal
-China, woodland	Sweet Orange	Kousa Dogwood	Korean Maple	Weeping Willow	Shantung Maple	Indian Beech	Manchurian Birch	Chinese Toon	Japanese Elm	Japanese Cedar
-China, woodland	Apple Tree	Chinese Fringetree	Goat Willow	Beach Calophyllum	Dahurian Birch	Scots Pine	Mongolian Oak	Chinese Wingnut	Chinese Tulip Tree	West Himalayan Spruce
-China, woodland	Sea Hibiscus	Persian Silk Tree	Japanese Snowbell	Himalayan Birch	Siberian Elm	Japanese Zelkova	Cappadocian Maple	Japanese Emperor Oak	Dawn Redwood
-China, woodland	Cherry Bloom	Windmill Palm	Indian Gooseberry	Mango	Longan	Erman’s Birch	Indian Almond	Japanese Red Pine	Himalayan Maple
-China, woodland	Himalayan Rhododendron	Tibetan Cherry	Lychee	Trident Maple	Silver Birch	Lombardy	Katsura	Japanese Linden	Chinese Sweetgum
-China, orchards	Peach Tree	Apricot Tree	Apple Tree	Chinese Quince	Tibetan Cherry	Paperbark Maple	Golden Rain Tree	Rose Apple	Mango	Japanese Evergreen Oak	Chinese Elm	Japanese Zelkova
-China, orchards	Ber Tree	Sweet Orange	Cherry Plum	Kousa Dogwood	Orchid Tree	Japanese Snowbell	Lychee	Chinese Pistache	Trident Maple	Longan	Empress Tree	Japanese Pagoda Tree
-Colombia, cool mountains	Geonoma undata	Polylepis	Polylepis incana	Cherimoya	Andesanthus lepidotus	Andean Podocarp	Red Cinchona	Andean Oak	Andean Alder	Ceroxylon vogelianum	Andean Cedar	Andean Walnut	Quindío Wax Palm
-Colombia, rainforest	Geonoma undata	Polylepis	Attalea butyracea	Gumbo Limbo	Trumpet Tree	Balsa	Guanacaste	Crabwood	Bigleaf Mahogany	Brazil Nut Tree
-Colombia, rainforest	Black Mangrove	Red Mangrove	South American Sapote	Açaí Palm	Cecropia sciadophylla	Balsam of Peru	Oenocarpus bataua	Rubber Tree	Kapok
-Colombia, rainforest	Bactris major	Soursop	Peach Palm	Sapodilla	Pink Trumpet Tree	Moriche Palm	Iriartea deltoidea	Wild Fig	Brazilian Peroba
-Colombia, rainforest	Sugar Apple	Cashew	Black Sapote	Amazon Grape	Solitary Açaí Palm	Attalea colenda	Andean Oak	Sandbox Tree	Cavanillesia platanifolia
-Colombia, rainforest	Sea Grape	Ice Cream Bean	Yellow Mombin	Walking Palm	Cannonball Tree	Pseudobombax munguba	South American Cedar	Hanging Pod Tree	Quindío Wax Palm
-Colombia, dry country	Bactris major	Sugar Apple	Nance	Vachellia macracantha	Sandpaper Tree	Erythrina velutina	Palo Santo	Buttercup Tree	Yellow Ipê	Handroanthus chrysanthus	Pink Lapacho	Bowdichia virgilioides	Gumbo Limbo	Guanacaste	Cavanillesia platanifolia
-Colombia, river woods	Black Mangrove	Red Mangrove	Guiana Chestnut	Swamp Immortelle	Humboldt Willow	Cannonball Tree	Moriche Palm	Oenocarpus bataua	Andean Alder	Spanish Cedar	Wild Fig
-Colombia, river woods	White Mangrove	Erythrina velutina	Ice Cream Bean	Genip Tree	Açaí Palm	Balsa	Pseudobombax munguba	Lemonwood	Virola surinamensis	Crabwood	Sandbox Tree
-Colombia, woodland	Geonoma undata	Sea Hibiscus	Erythrina velutina	Buttercup Tree	Handroanthus chrysanthus	Ant Tree	Mountain Immortelle	Pink Trumpet Tree	Jacaranda copaia	South American Cedar	Dipteryx micrantha
-Colombia, woodland	Buttonwood	Vachellia macracantha	Andesanthus lepidotus	Andean Coral Tree	Attalea butyracea	Andean Podocarp	Bowdichia virgilioides	Solitary Açaí Palm	Lemonwood	Andean Cedar
-Colombia, woodland	Black Mangrove	Sea Grape	Palo Santo	Yellow Ipê	Pink Lapacho	Peach Palm	Gumbo Limbo	Balsam of Peru	West Indian Locust	Bigleaf Mahogany
-Colombia, woodland	Bactris major	Polylepis incana	Cashew	Rhizophora racemosa	Swamp Immortelle	Black Sapote	Trumpet Tree	Attalea colenda	Spanish Cedar	Brazilian Peroba
-Colombia, woodland	Nance	Red Mangrove	Golden Wonder Tree	Ice Cream Bean	Genip Tree	Yellow Mombin	Red Cinchona	Andean Oak	Ceroxylon vogelianum	Cavanillesia platanifolia
-India, cool mountains	Himalayan Rhododendron	Himalayan Birch	Cappadocian Maple	Chinese Toon	Himalayan Horse Chestnut	Deodar Cedar	Chir Pine	Himalayan Blue Pine	West Himalayan Spruce
-India, rainforest	Grey Mangrove	Wax Apple	Indian Gooseberry	Flame of the Forest	Indian Banyan	Mango	Neem	Loop-root Mangrove	Jackfruit	Indian Almond	Java Plum	Sacred Fig	Arjun Tree	Teak	Sal
-India, dry country	Ber Tree	Hingot	Orchid Tree	Babul	Indian Gooseberry	Ghaf Tree	Flame of the Forest	Neem	Indian Laburnum	Indian Rosewood	Chir Pine
-India, river woods	Grey Mangrove	Swamp Immortelle	Loop-root Mangrove	Indian Rosewood	Java Plum	Arjun Tree
-India, woodland	Grey Mangrove	Persian Silk Tree	Fish Poison Tree	Chinese Pistache	Indian Banyan	Neem	Indian Beech	Indian Almond	Himalayan Horse Chestnut	Teak	West Himalayan Spruce
-India, woodland	Sea Hibiscus	Orchid Tree	Lychee	Beach Calophyllum	Himalayan Birch	Loop-root Mangrove	Japanese Blue Oak	Sawtooth Oak	Deodar Cedar	Himalayan Blue Pine
-India, woodland	Himalayan Rhododendron	Indian Gooseberry	Flame of the Forest	Swamp Immortelle	Mango	Longan	Cappadocian Maple	Chinese Toon	Arjun Tree	Sal
-India, orchards	Ber Tree	Orchid Tree	Wax Apple	Lychee	Chinese Pistache	Mango	Neem	Indian Laburnum	Longan	Jackfruit	Sacred Fig
-South Africa, dry country	Mediterranean Olive	African Blackwood	Babul	Camel Thorn	Tree Wisteria	African Baobab	Weeping Boer-bean	Kiaat	Sausage Tree	Wild Date Plum
-South Africa, dry country	Quiver Tree	Sweet Thorn	White Karee	Flat-top Acacia	Mopane	Marula	Leadwood	Msasa	Fever Tree	African Wild Fig
-South Africa, river woods	Grey Mangrove	White Karee	Loop-root Mangrove	Wild Plum	Sausage Tree	Fever Tree	Wild Date Plum	African Wild Fig	White Stinkwood	Giant Yellow Fig
-South Africa, woodland	Grey Mangrove	Silver Tree	Tree Wisteria	Mopane	Weeping Boer-bean	Cape Beech	Kiaat	Cape Chestnut	White Stinkwood	Outeniqua Yellowwood
-South Africa, woodland	Sea Hibiscus	White Karee	Tree Fuchsia	Marula	Loop-root Mangrove	Wild Plum	Msasa	Natal Mahogany	Real Yellowwood
-United Kingdom, cool mountains	White Beam	Silver Birch	Downy Birch	Scots Pine	European Aspen	Wych Elm
-United Kingdom, river woods	Grey Willow	Bay Willow	Goat Willow	Bird Cherry	Downy Birch	Black Alder	Lombardy	White Willow
-United Kingdom, woodland	Apple Tree	English Holly	English Yew	European Rowan	White Beam	Silver Birch	Lombardy	Small-leaved Lime	Field Elm	Large-leaved Lime
-United Kingdom, woodland	Sweet Cherry Tree	European Crab Apple	Goat Willow	Golden Ash	Bird Cherry	Scots Pine	Wild Service Tree	European Aspen	Wych Elm
-United Kingdom, woodland	Grey Willow	Bay Willow	English Oak	Field Maple	European Hornbeam	Black Alder	European Beech	Horse Chestnut	Sessile Oak
-United Kingdom, orchards	Apple Tree	Sweet Cherry Tree	Common Hawthorn	English Holly	European Crab Apple	English Yew	Field Maple	Small-leaved Lime	Horse Chestnut
-Brazil, rainforest	Geonoma schottiana	Jelly Palm	Pleroma mutabile	Caranday Palm	Açaí Palm	Cannonball Tree	Pacara Earpod Tree	Crabwood	Bigleaf Mahogany	Cariniana legalis
-Brazil, rainforest	Geonoma undata	Cupuaçu	Grumichama	Heart of Palm	Amazon Grape	Balsa	Guanacaste	Rubber Tree	Kapok
-Brazil, rainforest	Black Mangrove	Cashew	Ice Cream Bean	Peach Palm	Walking Palm	Balsam of Peru	Oenocarpus bataua	Wild Fig	Tonka Bean Tree
-Brazil, rainforest	Bactris major	Jaboticaba	Attalea butyracea	Yellow Mombin	Trumpet Tree	Moriche Palm	Iriartea deltoidea	Sandbox Tree	Brazilian Peroba
-Brazil, rainforest	Rio Grande Cherry	Purple Glory Tree	South American Sapote	Gumbo Limbo	Cecropia sciadophylla	Imbuia	South American Cedar	Hanging Pod Tree	Brazil Nut Tree
-Brazil, rainforest	Red Mangrove	Golden Trumpet Tree	Silver Cecropia	Silk Floss Tree	Solitary Açaí Palm	Pseudobombax munguba	Brazilian Rosewood	Paraná Pine	Red Angelim
-Brazil, dry country	Vachellia caven	Kielmeyera coriacea	Stryphnodendron adstringens	Sandpaper Tree	Qualea parviflora	Peruvian Pepper Tree	Pau-terra	Leopard Tree	Bowdichia virgilioides	Myracrodruon urundeuva
-Brazil, dry country	Bactris major	Umbu Tree	Vachellia macracantha	Hancornia speciosa	Hymenaea stigonocarpa	Buttercup Tree	Yellow Ipê	Baru Tree	Gumbo Limbo	Guanacaste
-Brazil, dry country	Erythroxylum suberosum	Annona crassiflora	Commiphora leptophloeos	Erythrina velutina	Jelly Palm	Magonia pubescens	Pseudobombax longiflorum	Caranday Palm	Amburana cearensis
-Brazil, dry country	Sweet Orange	Nance	Cenostigma pyramidale	Licuri Palm	Pequi	Silver Trumpet Tree	Pink Lapacho	Schinopsis brasiliensis	Silk Floss Tree
-Brazil, river woods	Geonoma schottiana	Rio Grande Cherry	Red Mangrove	Cupuaçu	Ice Cream Bean	Swamp Immortelle	Humboldt Willow	Vochysia divergens	Pseudobombax munguba	Parapiptadenia rigida	Spanish Cedar	Sandbox Tree
-Brazil, river woods	Black Mangrove	White Mangrove	Erythrina velutina	Silver Trumpet Tree	Pseudobombax longiflorum	Genip Tree	Açaí Palm	Balsa	Pacara Earpod Tree	Lemonwood	Crabwood
-Brazil, river woods	Brazilian Coral Tree	Cockspur Coral Tree	Brazilian Pepper Tree	Guiana Chestnut	Queen Palm	Caranday Palm	Cannonball Tree	Moriche Palm	Oenocarpus bataua	Virola surinamensis	Wild Fig
-Brazil, woodland	Geonoma schottiana	Umbu Tree	Brazilian Coral Tree	Cashew	Golden Trumpet Tree	Pseudobombax longiflorum	Baru Tree	Silk Floss Tree	Jacaranda copaia	Dipteryx micrantha
-Brazil, woodland	Geonoma undata	Nance	Rio Grande Cherry	Pequi	Pau-terra	Attalea butyracea	Schinopsis brasiliensis	Trumpet Tree	Lemonwood	Red Angelim
-Brazil, woodland	Vachellia caven	Sea Hibiscus	Cockspur Coral Tree	Purple Glory Tree	Yellow Ipê	Queen Palm	Peach Palm	Myracrodruon urundeuva	West Indian Locust
-Brazil, woodland	Buttonwood	Stryphnodendron adstringens	Hancornia speciosa	Peruvian Pepper Tree	Grumichama	Pink Lapacho	Yellow Mombin	Solitary Açaí Palm	Spanish Cedar
-Brazil, woodland	Black Mangrove	Vachellia macracantha	Red Mangrove	Golden Wonder Tree	Ombu	Swamp Immortelle	Mountain Immortelle	Vochysia divergens	South American Cedar
-Brazil, woodland	Bactris major	Strawberry Guava	Erythrina velutina	Buttercup Tree	Brazilwood	Genip Tree	Bowdichia virgilioides	Balsam of Peru	Paraná Pine
-Brazil, woodland	Sweet Orange	Cenostigma pyramidale	Brazilian Pepper Tree	Magonia pubescens	Rhizophora racemosa	Ant Tree	Gumbo Limbo	Imbuia	Bigleaf Mahogany
-Brazil, woodland	Kielmeyera coriacea	Surinam Cherry	Qualea parviflora	Silver Trumpet Tree	Ice Cream Bean	Leopard Tree	Amburana cearensis	Parapiptadenia rigida	Brazilian Peroba
-Madagascar, cool mountains	Uapaca bojeri	Chrysalidocarpus decipiens	Strawberry Snowball Tree	High Plateau Coconut	Cape Beech	White Stinkwood
-Madagascar, rainforest	Baron’s Palm	Grey Mangrove	Madagascar Cycad	Golden Cane Palm	Satranala Palm	Royal Poinciana	Bismarck Palm	Madagascar Window Palm	Traveller’s Tree	Madagascar Cane Palm	Tamarind	Indian Almond	Baron’s Rosewood	Giant Yellow Fig	Grandidier’s Baobab
-Madagascar, dry country	Operculicarya pachypus	Madagascar Elephant Tree	Decary’s Delonix	Madagascar Bottle Tree	Bismarck Palm	Perrier’s Baobab	Marula	Madagascar Almond	Tamarind	African Wild Fig	Grandidier’s Baobab
-Madagascar, dry country	Hildebrandt’s Moringa	Ravenea xerophila	Uapaca bojeri	Royal Poinciana	Yellow Delonix	African Baobab	Fony Baobab	Madagascar Baobab	Suarez Baobab	Za Baobab
-Madagascar, river woods	Baron’s Palm	Grey Mangrove	Golden Cane Palm	Traveller’s Tree	High Plateau Coconut	Swamp Immortelle	Madagascar Baobab	Majesty Palm	African Wild Fig	White Stinkwood	Giant Yellow Fig
-Madagascar, woodland	Baron’s Palm	Madagascar Cycad	Uapaca bojeri	Strawberry Snowball Tree	Yellow Delonix	Fony Baobab	Madagascar Cane Palm	Madagascar Almond	Colville’s Glory	White Stinkwood
-Madagascar, woodland	Grey Mangrove	Golden Cane Palm	Chrysalidocarpus decipiens	Madagascar Window Palm	Perrier’s Baobab	Beach Calophyllum	Tahina Palm	Madagascar Baobab	Indian Almond	Za Baobab
-Madagascar, woodland	Hildebrandt’s Moringa	Decary’s Delonix	Madagascar Bottle Tree	Fish Poison Tree	Marula	Swamp Immortelle	Cape Beech	Majesty Palm	Suarez Baobab	Grandidier’s Baobab
-Ecuador, cool mountains	Geonoma undata	Polylepis reticulata	Polylepis incana	Cherimoya	Andesanthus lepidotus	Polylepis pauta	Quinine Tree	Andean Podocarp	Red Cinchona	Andean Alder	Ceroxylon vogelianum	Andean Cedar	Andean Walnut
-Ecuador, rainforest	Geonoma undata	Sea Grape	Cashew	Attalea butyracea	Yellow Mombin	Walking Palm	Solitary Açaí Palm	Balsam of Peru	Oenocarpus bataua	Crabwood	Bigleaf Mahogany
-Ecuador, rainforest	Black Mangrove	Red Mangrove	Galápagos Tree Daisy	South American Sapote	Açaí Palm	Cecropia sciadophylla	Cannonball Tree	Moriche Palm	Iriartea deltoidea	Wild Fig	Kapok
-Ecuador, rainforest	Bactris major	Soursop	Ice Cream Bean	Peach Palm	Amazon Grape	Pink Trumpet Tree	Balsa	Attalea colenda	South American Cedar	Sandbox Tree	Cavanillesia platanifolia
-Ecuador, dry country	Bactris major	Vachellia macracantha	Sandpaper Tree	Erythrina velutina	Palo Santo	Buttercup Tree	Yellow Ipê	Ceiba insignis	Handroanthus chrysanthus	Loxopterygium huasango	Ceiba trischistandra	Cavanillesia platanifolia
-Ecuador, river woods	Black Mangrove	Red Mangrove	Guiana Chestnut	Swamp Immortelle	Humboldt Willow	Cannonball Tree	Moriche Palm	Lemonwood	Virola surinamensis	Crabwood	Sandbox Tree
-Ecuador, river woods	White Mangrove	Erythrina velutina	Ice Cream Bean	Genip Tree	Açaí Palm	Balsa	Oenocarpus bataua	Andean Alder	Spanish Cedar	Wild Fig
-Ecuador, woodland	Geonoma undata	Sea Hibiscus	Red Mangrove	Golden Wonder Tree	Yellow Ipê	Handroanthus chrysanthus	Andean Podocarp	Pink Trumpet Tree	Jacaranda copaia	Andean Cedar
-Ecuador, woodland	Buttonwood	Ecuador Ivory Palm	Erythrina velutina	Polylepis pauta	Rhizophora racemosa	Attalea butyracea	Peach Palm	Ceiba trischistandra	Lemonwood	Bigleaf Mahogany
-Ecuador, woodland	Black Mangrove	Vachellia macracantha	Andesanthus lepidotus	Buttercup Tree	Galápagos Tree Daisy	Swamp Immortelle	Yellow Mombin	Solitary Açaí Palm	Spanish Cedar	Cavanillesia platanifolia
-Ecuador, woodland	Bactris major	Sea Grape	Palo Santo	Andean Coral Tree	Ceiba insignis	Genip Tree	Mountain Immortelle	Balsam of Peru	Ceroxylon vogelianum	Dipteryx micrantha
-Ecuador, woodland	Polylepis reticulata	Polylepis incana	Cashew	Quinine Tree	Ice Cream Bean	Ant Tree	Red Cinchona	Attalea colenda	South American Cedar
-Chile, cool mountains	Andean Polylepis	Chilean Firebush	Antarctic Beech	Lenga Beech	Monkey Puzzle	Chilean Cedar	Chilean Plum Yew	Coigüe	Raulí	Coihue
-Chile, rainforest	Chilean Firebush	Chilean Myrtle	Winter’s Bark	Tepa	Ulmo	Coigüe	Chilean Laurel	Coihue	Patagonian Cypress
-Chile, dry country	Andean Polylepis	Vachellia caven	Vachellia macracantha	Peruvian Pepper Tree	Chilean Cedar	Chilean Wine Palm
-Chile, woodland	Vachellia caven	Peruvian Pepper Tree	Kōwhai	Chilean Myrtle	Lenga Beech	Monkey Puzzle	Chilean Cedar	Chilean Plum Yew	Coigüe	Chilean Laurel	Coihue
-Chile, woodland	Vachellia macracantha	Chilean Firebush	Antarctic Beech	Winter’s Bark	Chilean Hazelnut	Tepa	Chilean Wine Palm	Ulmo	Roble Beech	Raulí	Patagonian Cypress
-New Zealand, rainforest	Silver Tree Fern	Pūriri	Silver Beech	Tawa	Rimu	Kauri
-New Zealand, woodland	Apple Tree	Silver Tree Fern	Mountain Cabbage Tree	Cabbage Tree	Kōwhai	Pōhutukawa	Lancewood	Karaka	Pūriri	Tōtara	Tawa	Mataī	Rimu	Kauri	Kahikatea
-California, cool mountains	Great Basin Bristlecone Pine	Canyon Live Oak	Coulter Pine	California Black Oak	Jeffrey Pine	Giant Sequoia	Sugar Pine
-California, dry country	Joshua Tree	Great Basin Bristlecone Pine	Blue Oak	Torrey Pine	Coast Live Oak	Knobcone Pine	Monterey Cypress	Canyon Live Oak	Gray Pine	Coulter Pine	Valley Oak	Radiata Pine	Jeffrey Pine
-California, woodland	Blue Oak	Torrey Pine	Coast Live Oak	Monterey Cypress	Bishop Pine	Gray Pine	Garry Oak	Valley Oak	California Black Oak	White Alder	Radiata Pine	Coast Redwood	Giant Sequoia	Sugar Pine
-Michigan, cool mountains	Jack Pine	Quaking Aspen	Black Spruce	Tamarack	Paper Birch	Eastern White Pine
-Michigan, river woods	Red Maple	Boxelder	Black Spruce	Black Tupelo	Kentucky Coffeetree	Tamarack	Paper Birch	Black Walnut	American Elm	American Basswood	American Sycamore	Eastern Cottonwood
-Michigan, woodland	Pagoda Dogwood	Eastern Redbud	Sassafras	Quaking Aspen	Kentucky Coffeetree	Sugar Maple	White Oak	Eastern White Pine	American Beech	American Tulip Tree
-Michigan, woodland	Serviceberry	Red Maple	Northern White Cedar	Black Tupelo	Northern Red Oak	Black Walnut	American Basswood	American Sycamore	Shagbark Hickory
-Michigan, woodland	Flowering Dogwood	American Hophornbeam	Jack Pine	Bur Oak	Paper Birch	American Elm	Black Cherry	Eastern Hemlock	Eastern Cottonwood
-Asia, cool mountains	Dragon's Blood Tree	Korean Fir	Cedar of Lebanon	Oriental Spruce	Nordmann Fir
-Asia, rainforest	Starfruit	Mangosteen	Chempedak	Durian	Rainbow Eucalyptus	Tualang
-Asia, dry country	Almond Tree	Dragon's Blood Tree	Italian Cypress	Date Palm	Aleppo Pine	Cedar of Lebanon
-Asia, woodland	Pear Tree	Aleppo Pine	Sweet Chestnut	Oriental Plane	Oriental Spruce	Nordmann Fir
-Asia, orchards	Almond Tree	Pear Tree	Starfruit	Mangosteen	Sweet Chestnut	Oriental Plane	Durian
-Africa, dry country	Strawberry Tree	Cork Oak	Argan Tree	Carob	Doum Palm	Holm Oak	Shea Tree	Canary Island Date Palm	European Nettle Tree	Date Palm	Aleppo Pine	African Locust Bean	Atlas Cedar	African Mahogany	Maritime Pine
-Africa, woodland	Strawberry Tree	Cork Oak	Argan Tree	Holm Oak	Canary Island Date Palm	Fiddle-leaf Fig	European Nettle Tree	Aleppo Pine	African Tulip Tree	Maritime Pine	African Pencil Cedar
-Europe, cool mountains	Mountain Pine	Golden Chain Tree	Oriental Hackberry	Portuguese Oak	Pyrenean Oak	Sycamore Maple	European Larch	Serbian Spruce	Canary Island Pine
-Europe, cool mountains	Mountain Birch	Mahaleb Cherry	Montpellier Maple	European Hop Hornbeam	Swiss Stone Pine	Italian Alder	Austrian Pine	Norway Spruce	European Silver Fir
-Europe, dry country	Kermes Oak	Strawberry Tree	Cork Oak	Oriental Hackberry	Montpellier Maple	Holm Oak	Manna Ash	Service Tree	Italian Cypress	Italian Stone Pine	Maritime Pine	Turkey Oak
-Europe, dry country	Almond Tree	Judas Tree	Mahaleb Cherry	Carob	Almond-leaved Pear	Downy Oak	Portuguese Oak	European Nettle Tree	Aleppo Pine	Turkish Pine	Austrian Pine	Canary Island Pine
-Europe, woodland	Kermes Oak	Pear Tree	Bay Laurel	Manna Ash	European Nettle Tree	Italian Stone Pine	Turkish Hazel	Sycamore Maple	Silver Lime	Oriental Plane	Norway Spruce
-Europe, woodland	Strawberry Tree	Cork Oak	Holm Oak	European Hop Hornbeam	Aleppo Pine	Swiss Stone Pine	Turkish Pine	European Larch	Maritime Pine	Hungarian Oak	Turkey Oak
-Europe, woodland	Golden Chain Tree	Almond-leaved Pear	Downy Oak	Service Tree	Pyrenean Oak	Sweet Chestnut	Narrow-leaved Ash	Norway Maple	European White Elm	Serbian Spruce	European Silver Fir
-Europe, orchards	Almond Tree	Pear Tree	Judas Tree	Carob	Sweet Chestnut	Turkish Hazel	Italian Alder	Norway Maple	Silver Lime	Oriental Plane
-Arboretum	Jacaranda	Breadfruit	Crack Willow
+United States, cool mountains	Mountain Maple	Water Birch	Limber Pine	Canyon Live Oak	Heart-leaved Paper Birch	Balsam Fir	White Spruce	Western Hemlock	Ponderosa Pine	Sugar Pine	|	Labrador Tea	Bearberry
+United States, cool mountains	Great Basin Bristlecone Pine	Rocky Mountain Bristlecone Pine	Sourwood	Quaking Aspen	Tamarack	Subalpine Fir	Alaska Yellow Cedar	Jeffrey Pine	Western White Pine	Western Larch	|	Mountain Laurel	Mountain Mahogany
+United States, cool mountains	Gambel Oak	Striped Maple	Silver Birch	Black Spruce	Paper Birch	California Black Oak	Eastern White Pine	Engelmann Spruce	Douglas Fir	|	Lingonberry	Bog Blueberry
+United States, cool mountains	Rocky Mountain Juniper	Whitebark Pine	Blue Spruce	Mexican White Oak	Coulter Pine	Red Spruce	Lodgepole Pine	White Fir	Noble Fir	|	Mountain Snowberry	Dwarf Labrador Tea
+United States, cool mountains	American Mountain Ash	Bigtooth Maple	Jack Pine	Grey Alder	Sweet Birch	Chestnut Oak	Red Pine	Pacific Silver Fir	Giant Sequoia	|	Red Elderberry	White Arctic Heather
+United States, rainforest	Black Mangrove	Sea Grape	Red Mangrove	Vine Maple	Gumbo Limbo	Cuban Royal Palm	Alaska Yellow Cedar	Western Hemlock	Western Redcedar	Coast Redwood	Douglas Fir	Sitka Spruce	|	Salal	Hawaiian Hibiscus
+United States, dry country	Coastal Sandalwood	Blue Palo Verde	Rocky Mountain Juniper	Torrey Pine	Monterey Cypress	Canyon Live Oak	Black Locust	Southern Red Oak	Shortleaf Pine	|	Blue Blossom	Chamise	Texas Sage	California Flannelbush	Fairy Duster
+United States, dry country	Staghorn Sumac	Desert Ironwood	Two-needle Pinyon	American Hophornbeam	Virginia Pine	California Fan Palm	Coulter Pine	Fremont Cottonwood	Longleaf Pine	|	Big Sagebrush	Antelope Bitterbrush	Apache Plume	Bearberry	Hawaiian Hibiscus
+United States, dry country	Sweet Orange	Great Basin Bristlecone Pine	Chalk Maple	Coast Live Oak	Gumbo Limbo	Mexican White Oak	Valley Oak	Rock Elm	Radiata Pine	|	Creosote Bush	Mountain Snowberry	Rubber Rabbitbrush	Creeping Juniper	White Arctic Heather
+United States, dry country	Joshua Tree	Gambel Oak	Blue Oak	Knobcone Pine	Jack Pine	Gray Pine	Chinkapin Oak	Black Oak	Jeffrey Pine	|	Brittlebush	Arizona Rosewood	Black Sage	Sticky Monkeyflower	Whitebrush
+United States, dry country	Velvet Mesquite	California Buckeye	Bigtooth Maple	Limber Pine	Post Oak	Bur Oak	Mockernut Hickory	Scarlet Oak	Ponderosa Pine	|	Leadplant	California Buckwheat	Coyote Brush	Mountain Mahogany
+United States, river woods	Black Mangrove	Pacific Dogwood	California Fan Palm	Kentucky Coffeetree	Sugarberry	Water Oak	American Elm	Water Tupelo	Eastern Cottonwood	Cherrybark Oak	|	Labrador Tea	Northern Spicebush	Dwarf Labrador Tea
+United States, river woods	White Mangrove	Sweetbay Magnolia	Northern Catalpa	River Birch	Black Ash	Swamp White Oak	Silver Maple	American Sycamore	Black Maple	Balsam Poplar	|	Buttonbush	Bog Rosemary	American Elderberry
+United States, river woods	Red Mangrove	Boxelder	Black Tupelo	Bald Cypress	Honey Locust	Slippery Elm	Pin Oak	Red Alder	Western Redcedar	|	Highbush Blueberry	Red Huckleberry	Black Chokeberry
+United States, river woods	Blue Palo Verde	Peachleaf Willow	Black Willow	Tamarack	Atlantic White Cedar	Green Ash	Fremont Cottonwood	Shellbark Hickory	Shumard Oak	|	Red Osier Dogwood	Salmonberry	Winterberry
+United States, river woods	Water Birch	American Persimmon	Grey Alder	Paper Birch	Black Walnut	White Alder	American Basswood	Pumpkin Ash	Slash Pine	|	Common Snowberry	Bog Blueberry
+United States, river woods	Red Maple	Black Spruce	Sweetgum	Overcup Oak	Valley Oak	Cuban Royal Palm	Willow Oak	Pecan	Pacific Silver Fir	|	Arrowwood Viburnum	Saskatoon Serviceberry
+United States, woodland	Coastal Sandalwood	Vine Maple	Beach Calophyllum	Post Oak	River Birch	Chinkapin Oak	Red Spruce	American Beech	Radiata Pine	Giant Sequoia	|	Blue Blossom	New Jersey Tea	American Cranberrybush
+United States, woodland	Buttonwood	California Buckeye	Coast Live Oak	Bishop Pine	Garry Oak	Sweet Birch	Bigtooth Aspen	Scarlet Oak	White Fir	Sugar Pine	|	Buttonbush	Common Ninebark	Nannyberry
+United States, woodland	Black Mangrove	American Mountain Ash	Sourwood	Pitch Pine	Heart-leaved Paper Birch	Slippery Elm	Rock Elm	Red Alder	Western Redcedar	Grand Fir	|	Salal	Black Sage	American Hazelnut
+United States, woodland	Sweet Orange	Red Maple	American Holly	Florida Maple	Hackberry	Green Ash	Bitternut Hickory	Shellbark Hickory	Shumard Oak	Western Larch	|	Mountain Laurel	Coyote Brush	Pussy Willow
+United States, woodland	Apple Tree	American Hornbeam	Northern White Cedar	Quaking Aspen	Black Locust	Subalpine Fir	American Basswood	Shagbark Hickory	Slash Pine	Balsam Poplar	|	Lingonberry	Eastern Wintergreen	Chokecherry
+United States, woodland	Pagoda Dogwood	Pacific Dogwood	Monterey Cypress	Southern Live Oak	Bald Cypress	California Black Oak	Chestnut Oak	Bigleaf Maple	Pacific Silver Fir	|	American Beautyberry	Bilberry	Gray Dogwood
+United States, woodland	Sea Hibiscus	Striped Maple	Virginia Pine	Northern Catalpa	Northern Red Oak	White Alder	Black Oak	Shortleaf Pine	Ponderosa Pine	|	Oakleaf Hydrangea	Creeping Juniper	Northern Bush-honeysuckle
+United States, woodland	Sea Grape	Chalk Maple	Eastern Redcedar	Mexican White Oak	Paper Birch	Mockernut Hickory	Yellow Birch	Red Pine	Western White Pine	|	Highbush Blueberry	Red Huckleberry
+United States, woodland	Mountain Maple	Sweetbay Magnolia	Gumbo Limbo	Black Tupelo	Black Ash	Cuban Royal Palm	White Spruce	White Ash	Loblolly Pine	|	Common Snowberry	Salmonberry
+United States, woodland	Serviceberry	Blue Oak	Silver Birch	Gray Pine	Atlantic White Cedar	American Elm	Black Cherry	Pumpkin Ash	Coast Redwood	|	Red Elderberry	Sticky Monkeyflower
+United States, woodland	Velvet Mesquite	Gray Birch	Blue Spruce	Butternut	Sugar Maple	White Oak	Alaska Yellow Cedar	Eastern Cottonwood	Douglas Fir	|	Arrowwood Viburnum	Firebush
+United States, woodland	Flowering Dogwood	Torrey Pine	Southern Magnolia	Sweetgum	Black Walnut	Silver Maple	Eastern White Pine	Western Hemlock	Sitka Spruce	|	Northern Spicebush	Hawaiian Hibiscus
+United States, woodland	Eastern Redbud	American Hophornbeam	Jack Pine	Bur Oak	Valley Oak	Pin Oak	American Sycamore	Black Maple	Cherrybark Oak	|	Northern Bayberry	Saskatoon Serviceberry
+United States, woodland	Red Mangrove	Sassafras	American Persimmon	Kentucky Coffeetree	Water Oak	Southern Red Oak	Eastern Hemlock	American Tulip Tree	Noble Fir	|	Red Flowering Currant	American Witch-hazel
+United States, orchards	Sweet Orange	Apple Tree	Kentucky Coffeetree	Hackberry	Honey Locust	American Elm	Pecan	Radiata Pine	|	Blue Blossom	Big Sagebrush	Labrador Tea	Buttonbush	Creosote Bush	Brittlebush	Leadplant	Salal	Mountain Laurel	Lingonberry	Chamise	American Beautyberry	Oakleaf Hydrangea	Highbush Blueberry	Red Osier Dogwood	Antelope Bitterbrush	Mountain Snowberry	Common Snowberry	Red Elderberry	Arrowwood Viburnum	Northern Spicebush	Northern Bayberry	Red Flowering Currant	New Jersey Tea	Common Ninebark	Arizona Rosewood	California Buckwheat	Texas Sage	Apache Plume	Rubber Rabbitbrush	Black Sage	Coyote Brush	California Flannelbush	Bearberry	Eastern Wintergreen	Bilberry	Creeping Juniper	Bog Rosemary	Red Huckleberry	Salmonberry	Sticky Monkeyflower	Mountain Mahogany	Fairy Duster	Firebush	Bog Blueberry	Hawaiian Hibiscus	Saskatoon Serviceberry	Dwarf Labrador Tea	White Arctic Heather	Whitebrush	American Elderberry	Black Chokeberry	Winterberry	American Witch-hazel	American Cranberrybush	Nannyberry	American Hazelnut	Pussy Willow	Chokecherry	Gray Dogwood	Northern Bush-honeysuckle
+Canada, cool mountains	Mountain Maple	Water Birch	Limber Pine	Downy Birch	Grey Alder	Paper Birch	Subalpine Fir	Alaska Yellow Cedar	Red Pine	Pacific Silver Fir	Douglas Fir	|	Labrador Tea	Red Elderberry	Dwarf Labrador Tea
+Canada, cool mountains	Rocky Mountain Juniper	Striped Maple	Silver Birch	Quaking Aspen	Heart-leaved Paper Birch	Sweet Birch	Red Spruce	Eastern White Pine	Western Hemlock	Ponderosa Pine	Western Larch	|	Dwarf Birch	Bearberry	White Arctic Heather
+Canada, cool mountains	American Mountain Ash	Whitebark Pine	Jack Pine	Black Spruce	Tamarack	Balsam Fir	White Spruce	Lodgepole Pine	Engelmann Spruce	Western White Pine	|	Lingonberry	Bog Blueberry
+Canada, rainforest	Vine Maple	Alaska Yellow Cedar	Western Hemlock	Western Redcedar	Douglas Fir	Sitka Spruce	|	Salal	Glossy Abelia
+Canada, dry country	Staghorn Sumac	Rocky Mountain Juniper	American Hophornbeam	Limber Pine	Jack Pine	Bur Oak	Chinkapin Oak	Mockernut Hickory	Rock Elm	Black Oak	Ponderosa Pine	|	Big Sagebrush	Leadplant	Antelope Bitterbrush	Rubber Rabbitbrush	Bearberry	Creeping Juniper	White Arctic Heather
+Canada, river woods	Water Birch	Boxelder	Black Spruce	Grey Alder	Paper Birch	Swamp White Oak	American Elm	American Basswood	Shellbark Hickory	Western Redcedar	Balsam Poplar	|	Labrador Tea	Red Osier Dogwood	Bog Rosemary	Bog Blueberry	American Elderberry
+Canada, river woods	Red Maple	Peachleaf Willow	Black Tupelo	Kentucky Coffeetree	Black Ash	Slippery Elm	Silver Maple	American Sycamore	Eastern Cottonwood	Shumard Oak	|	Buttonbush	Common Snowberry	Red Huckleberry	Saskatoon Serviceberry	Black Chokeberry
+Canada, river woods	Pacific Dogwood	Downy Birch	Black Willow	Tamarack	Black Walnut	Green Ash	Pin Oak	Red Alder	Black Maple	Pacific Silver Fir	|	Highbush Blueberry	Northern Spicebush	Salmonberry	Dwarf Labrador Tea	Winterberry
+Canada, woodland	Pagoda Dogwood	Pacific Dogwood	Jack Pine	Heart-leaved Paper Birch	Sweet Birch	Pin Oak	White Spruce	Shellbark Hickory	American Tulip Tree	Grand Fir	|	Buttonbush	Red Flowering Currant	Saskatoon Serviceberry
+Canada, woodland	Mountain Maple	Striped Maple	Pitch Pine	Hackberry	Slippery Elm	Red Spruce	Black Cherry	Shagbark Hickory	Western Redcedar	Western Larch	|	Salal	New Jersey Tea	American Witch-hazel
+Canada, woodland	Serviceberry	Gray Birch	Quaking Aspen	Northern Red Oak	Green Ash	Bigtooth Aspen	Alaska Yellow Cedar	Bigleaf Maple	Shumard Oak	Balsam Poplar	|	Lingonberry	Common Ninebark	American Cranberrybush
+Canada, woodland	Flowering Dogwood	American Hophornbeam	Black Tupelo	Paper Birch	Subalpine Fir	Rock Elm	Eastern White Pine	Red Pine	Pacific Silver Fir	|	Highbush Blueberry	Eastern Wintergreen	Nannyberry
+Canada, woodland	Vine Maple	Sassafras	Butternut	Black Ash	Mockernut Hickory	Bitternut Hickory	American Sycamore	White Ash	Ponderosa Pine	|	Common Snowberry	Bilberry	American Hazelnut
+Canada, woodland	American Mountain Ash	Northern White Cedar	Bur Oak	Sugar Maple	American Elm	American Basswood	Eastern Hemlock	Eastern Cottonwood	Western White Pine	|	Red Elderberry	Creeping Juniper	Pussy Willow
+Canada, woodland	Red Maple	Eastern Redcedar	Kentucky Coffeetree	Black Walnut	White Oak	Black Oak	American Beech	Western Hemlock	Douglas Fir	|	Northern Spicebush	Red Huckleberry	Chokecherry
+Canada, woodland	American Hornbeam	Silver Birch	Garry Oak	Chinkapin Oak	Silver Maple	Yellow Birch	Red Alder	Black Maple	Sitka Spruce	|	Northern Bayberry	Salmonberry	Northern Bush-honeysuckle
+Mexico, cool mountains	Geonoma undata	Rocky Mountain Juniper	Bigtooth Maple	Andean Podocarp	Quaking Aspen	Coulter Pine	California Black Oak	Lodgepole Pine	Engelmann Spruce	Sacred Fir	Sugar Pine	|	Mountain Mahogany	Cavendishia bracteata
+Mexico, cool mountains	Gambel Oak	Mexican Blue Pine	White Sapote	Canyon Live Oak	Mexican White Oak	Mexican Weeping Pine	Andean Alder	Jeffrey Pine	White Fir	Douglas Fir	|	Mexican Bush Sage
+Mexico, rainforest	Geonoma undata	Bactris major	Sea Grape	Red Mangrove	Attalea butyracea	Yellow Mombin	Sapodilla	Pink Trumpet Tree	Balsam of Peru	Cuban Royal Palm	Bigleaf Mahogany	Douglas Fir	|	Poinsettia
+Mexico, rainforest	Black Mangrove	Sugar Apple	Guava	Soursop	Black Sapote	Gumbo Limbo	Trumpet Tree	Balsa	Guanacaste	Wild Fig	Kapok	|	Indian Indigo
+Mexico, dry country	Bactris major	Vachellia macracantha	Velvet Mesquite	Gambel Oak	Buttercup Tree	Handroanthus chrysanthus	Coast Live Oak	Canyon Live Oak	Guanacaste	Fremont Cottonwood	|	Blue Blossom	Brittlebush	California Buckwheat	Rubber Rabbitbrush	California Flannelbush	Poinsettia	Whitebrush
+Mexico, dry country	Sugar Apple	Joshua Tree	Blue Palo Verde	Rocky Mountain Juniper	Mexican Blue Pine	American Hophornbeam	Knobcone Pine	California Fan Palm	Coulter Pine	Radiata Pine	|	Big Sagebrush	Chamise	Texas Sage	Black Sage	Mountain Mahogany	Indian Indigo
+Mexico, dry country	Nance	Sandpaper Tree	Desert Ironwood	Palo Santo	Bigtooth Maple	Pink Lapacho	Gumbo Limbo	Mexican White Oak	Chinkapin Oak	Jeffrey Pine	|	Creosote Bush	Arizona Rosewood	Apache Plume	Coyote Brush	Fairy Duster	Mimosa tenuiflora
+Mexico, river woods	Black Mangrove	Red Mangrove	Guiana Chestnut	Boxelder	California Fan Palm	Black Willow	Sweetgum	Sugarberry	White Alder	Cuban Royal Palm	Fremont Cottonwood	American Basswood	Pecan	|	Buttonbush	Common Snowberry
+Mexico, river woods	White Mangrove	Blue Palo Verde	Genip Tree	Humboldt Willow	Black Tupelo	Balsa	Bald Cypress	Honey Locust	Andean Alder	American Elm	Spanish Cedar	Wild Fig	Eastern Cottonwood	|	Red Osier Dogwood	Candle Bush
+Mexico, woodland	Geonoma undata	Vachellia macracantha	Avocado Tree	American Hophornbeam	Andean Podocarp	Trumpet Tree	Sweetgum	West Indian Locust	White Ash	Sugar Pine	|	Blue Blossom	Mexican Bush Sage	Chokecherry
+Mexico, woodland	Buttonwood	Sea Grape	Palo Santo	Attalea butyracea	Black Sapote	Quaking Aspen	Bald Cypress	Cuban Royal Palm	Eastern Cottonwood	|	Buttonbush	Poinsettia
+Mexico, woodland	Black Mangrove	Velvet Mesquite	Golden Wonder Tree	Pink Lapacho	Yellow Mombin	Mexican White Oak	Chinkapin Oak	American Elm	Bigleaf Mahogany	|	Common Snowberry	Annatto
+Mexico, woodland	Bactris major	Flowering Dogwood	Buttercup Tree	Genip Tree	Eastern Redcedar	Pink Trumpet Tree	Mexican Weeping Pine	Spanish Cedar	Radiata Pine	|	Black Sage	Cavendishia bracteata
+Mexico, woodland	Nance	Eastern Redbud	Mexican Blue Pine	Coast Live Oak	Gumbo Limbo	Black Tupelo	California Black Oak	American Basswood	White Fir	|	Coyote Brush	Cryptocarpus pyriformis
+Mexico, woodland	Sea Hibiscus	Red Mangrove	Handroanthus chrysanthus	Ant Tree	Bishop Pine	Balsam of Peru	White Alder	Shagbark Hickory	Douglas Fir	|	Firebush	American Witch-hazel
+Mexico, orchards	Guava	Soursop	Avocado Tree	White Sapote	Sapodilla	Honey Locust	American Elm	Pecan	Radiata Pine	|	Blue Blossom	Big Sagebrush	Buttonbush	Creosote Bush	Brittlebush	Chamise	Red Osier Dogwood	Common Snowberry	Arizona Rosewood	California Buckwheat	Texas Sage	Apache Plume	Rubber Rabbitbrush	Black Sage	Coyote Brush	California Flannelbush	Mountain Mahogany	Fairy Duster	Firebush	Mexican Bush Sage	Poinsettia	Indian Indigo	Mimosa tenuiflora	Candle Bush	Whitebrush	Annatto	Cavendishia bracteata	Cryptocarpus pyriformis	American Witch-hazel	Chokecherry
+Australia, cool mountains	Snow Gum	Silver Wattle	Broad-leaved Peppermint	Candlebark	Narrow-leaved Peppermint	Red Stringybark	Mountain Gum	Alpine Ash	Mountain Ash Eucalypt	|	Hairpin Banksia	Mānuka	Coastal Rosemary	Sickle Bush	Sweet Bursaria	Crimson Bottlebrush	Coastal Wattle	Silky Emu Bush	Native Fuchsia	White Correa	Grey Spider Flower	Heath Banksia	Spiny Saltbush	Showy Honey Myrtle	Scarlet Honey Myrtle	Common Heath	Sunshine Wattle
+Australia, rainforest	Grey Mangrove	Tasmanian Tree Fern	Lilly Pilly	Coconut Palm	Loop-root Mangrove	Malay Apple	Illawarra Flame Tree	Indian Almond	Moreton Bay Fig	Java Plum	Wollemi Pine	Bunya Pine	Queensland Kauri	Tallowwood	Rose Gum	Mountain Ash Eucalypt	|	Sunshine Wattle
+Australia, dry country	Lemon Tree	Firewood Banksia	Golden Wattle	Old Man Banksia	Sheoak	Black Box	Ghost Gum	Grey Box	Blakely’s Red Gum	Broad-leaved Ironbark	Mugga Ironbark	Red Stringybark	Jarrah	|	Sickle Bush	Coastal Wattle	Grey Spider Flower	Showy Honey Myrtle	Common Heath
+Australia, dry country	Red Mallee	Mulga	Coral Gum	Australian Boab	Desert Oak	Yellow Gum	Broad-leaved Peppermint	Wandoo	Salmon Gum	White Box	Sugar Gum	River Red Gum	|	Sweet Bursaria	Silky Emu Bush	Spiny Saltbush	Scarlet Honey Myrtle	Sunshine Wattle
+Australia, river woods	Grey Mangrove	Tasmanian Tree Fern	Swamp Paperbark	Narrow-leaved Paperbark	Swamp Immortelle	Black Box	Broad-leaved Paperbark	Loop-root Mangrove	Swamp Gum	Rough-barked Apple	Java Plum	Blackwood	River Red Gum	Manna Gum	|	Crimson Bottlebrush
+Australia, woodland	Grey Mangrove	Swamp Paperbark	Scribbly Gum	Loop-root Mangrove	Grey Box	Broad-leaved Ironbark	Rough-barked Apple	Mountain Gum	Jarrah	Sydney Blue Gum	Mountain Ash Eucalypt	|	Hairpin Banksia	Heath Banksia	Common Heather
+Australia, woodland	Lemon Tree	Golden Wattle	Beach Calophyllum	Silver Wattle	Wandoo	White Box	Blackwood	Marri	Forest Red Gum	Messmate	|	Mānuka	Showy Honey Myrtle
+Australia, woodland	Tasmanian Tree Fern	Old Man Banksia	Swamp Immortelle	Brown Stringybark	Blakely’s Red Gum	Red Bloodwood	Sugar Gum	Manna Gum	Lemon-scented Gum	Blackbutt	|	Coastal Rosemary	Common Heath
+Australia, woodland	Dwarf Apple	Snow Gum	Sheoak	Yellow Gum	Candlebark	Sydney Red Gum	Silky Oak	Bunya Pine	Mountain Grey Gum	Rose Gum	|	Sweet Bursaria	Sunshine Wattle
+Australia, woodland	Sea Hibiscus	Coast Banksia	Lilly Pilly	Indian Beech	Salmon Gum	Yellow Box	Red Stringybark	Tasmanian Blue Gum	Yellow Tingle	Red Tingle	|	Coastal Wattle	Brazilian Ragwort
+Australia, woodland	Firewood Banksia	Red Flowering Gum	Broad-leaved Paperbark	Illawarra Flame Tree	Indian Almond	Mugga Ironbark	River Red Gum	Queensland Kauri	Spotted Gum	Alpine Ash	|	Native Fuchsia
+Australia, woodland	Coastal Tea Tree	Fish Poison Tree	Coconut Palm	Swamp Gum	Moreton Bay Fig	Narrow-leaved Peppermint	Norfolk Island Pine	Grey Ironbark	Tallowwood	Karri	|	White Correa
+Japan, cool mountains	Chinese Fringetree	Red Snakebark Maple	Japanese White Pine	Silver Birch	Mongolian Oak	Katsura	Japanese Hop Hornbeam	Japanese Emperor Oak	Japanese Beech	Hinoki Cypress	Korean Pine	Japanese Cedar	|	Japanese Pieris	Lingonberry	Dwarf Stone Pine	Dwarf Labrador Tea
+Japan, cool mountains	Fullmoon Maple	Japanese Cherry	Japanese Hornbeam	Erman’s Birch	Japanese Cherry Birch	European Aspen	Japanese Umbrella Pine	Japanese Red Pine	Japanese Hemlock	Monarch Birch	Japanese Larch	Japanese Fir	|	Japanese Kerria	Panicle Hydrangea	Bog Blueberry
+Japan, river woods	Grey Mangrove	Chinese Fringetree	Goat Willow	Bird Cherry	Chinese Tallow Tree	Loop-root Mangrove	Japanese Red Maple	Katsura	|	Bog Rosemary	Bog Blueberry	Dwarf Labrador Tea
+Japan, woodland	Grey Mangrove	Tatar Maple	Fullmoon Maple	Red Snakebark Maple	Japanese Cherry	Silver Birch	Japanese Blue Oak	Katsura	Japanese Emperor Oak	Japanese Hemlock	Japanese Larch	|	Satsuki Azalea	Lingonberry	Japanese Skimmia
+Japan, woodland	Japanese Maple	Kousa Dogwood	Goat Willow	Japanese Stewartia	Loop-root Mangrove	Indian Beech	Japanese Red Maple	European Aspen	Japanese Red Pine	Hinoki Cypress	Japanese Cedar	|	Bigleaf Hydrangea	Panicle Hydrangea	Japanese Camellia
+Japan, woodland	Star Magnolia	Chinese Fringetree	Japanese Snowbell	Beach Calophyllum	Japanese Evergreen Oak	Japanese Zelkova	Mongolian Oak	Sawtooth Oak	Japanese Linden	Japanese Elm	Japanese Fir	|	Japanese Spirea	Japanese Beautyberry	Japanese Barberry
+Japan, woodland	Sea Hibiscus	Persian Silk Tree	Fish Poison Tree	Bird Cherry	Shantung Maple	Erman’s Birch	Japanese Cherry Birch	Japanese Hop Hornbeam	Camphor Tree	Monarch Birch	|	Japanese Pieris	Cape Jasmine	Bilberry
+Japan, woodland	Cherry Bloom	Japanese Black Pine	Kobushi Magnolia	Chinese Tallow Tree	Japanese Hornbeam	Konara Oak	Indian Almond	Japanese Umbrella Pine	Japanese Beech	Korean Pine	|	Japanese Kerria	Japanese Holly	Japanese Spicebush
+Japan, orchards	Star Magnolia	Kousa Dogwood	Japanese Snowbell	Kobushi Magnolia	Japanese Stewartia	Japanese Evergreen Oak	Japanese White Pine	Chinese Elm	Japanese Zelkova	|	Satsuki Azalea	Bigleaf Hydrangea	Japanese Spirea	Japanese Kerria	Panicle Hydrangea	Japanese Beautyberry	Japanese Quince	Cape Jasmine	Japanese Holly	Japanese Skimmia	Japanese Camellia	Japanese Barberry
+China, cool mountains	Himalayan Rhododendron	Tibetan Cherry	Himalayan Birch	Scots Pine	Mongolian Oak	Katsura	Chinese Toon	Chinese Zelkova	Chinese Tulip Tree	Korean Pine	Japanese Cedar	|	Japanese Pieris	Panicle Hydrangea	Dwarf Stone Pine	Indian Barberry
+China, cool mountains	Chinese Fringetree	Paperbark Maple	Silver Birch	Erman’s Birch	Cappadocian Maple	European Aspen	Japanese Emperor Oak	Deodar Cedar	Siberian Fir	Chir Pine	West Himalayan Spruce	|	Japanese Kerria	Himalayan Honeysuckle	Bog Blueberry
+China, cool mountains	Windmill Palm	Korean Maple	Dove Tree	Lacebark Pine	Chinese Pine	Japanese Hop Hornbeam	Japanese Red Pine	Siberian Larch	Himalayan Maple	Himalayan Blue Pine	|	Lingonberry	Flaky Juniper	Dwarf Labrador Tea
+China, rainforest	Grey Mangrove	Indian Gooseberry	Rose Apple	Flame of the Forest	Mango	Rambutan	Indian Almond	Chinese Wingnut	Java Plum	Sal	|	Japanese Spicebush
+China, dry country	Ber Tree	Sweet Orange	Mediterranean Olive	Tatar Maple	Orchid Tree	Indian Gooseberry	Golden Rain Tree	Flame of the Forest	Shantung Maple	Dahurian Birch	Siberian Elm	Chinese Pine	Chir Pine	|	Flaky Juniper	Japanese Rose	Chinese Snowball	Golden Bell	Indian Barberry
+China, river woods	Grey Mangrove	Chinese Fringetree	Bay Willow	Goat Willow	Weeping Willow	Bird Cherry	Chinese Tallow Tree	Lombardy	Manchurian Birch	Katsura	White Willow	Chinese Wingnut	Java Plum	White Poplar	Dawn Redwood	|	Bog Rosemary	Bog Blueberry	Dwarf Labrador Tea
+China, woodland	Grey Mangrove	Tatar Maple	Orchid Tree	Flame of the Forest	Bird Cherry	Ginkgo	Lacebark Pine	European Aspen	Chinese Zelkova	Korean Pine	|	Japanese Spirea	Japanese Holly
+China, woodland	Peach Tree	Cherry Plum	Paperbark Maple	European Rowan	Chinese Tallow Tree	Empress Tree	Konara Oak	Sawtooth Oak	Deodar Cedar	Himalayan Blue Pine	|	Japanese Pieris	Japanese Camellia
+China, woodland	Apricot Tree	Chinese Quince	Bay Willow	Chinese Pistache	Japanese Evergreen Oak	Dove Tree	Japanese Blue Oak	Japanese Hop Hornbeam	White Poplar	Sal	|	Japanese Kerria	Bilberry
+China, woodland	Sweet Orange	Kousa Dogwood	Korean Maple	Weeping Willow	Shantung Maple	Indian Beech	Manchurian Birch	Chinese Toon	Japanese Elm	Japanese Cedar	|	Lingonberry	Japanese Spicebush
+China, woodland	Apple Tree	Chinese Fringetree	Goat Willow	Beach Calophyllum	Dahurian Birch	Scots Pine	Mongolian Oak	Chinese Wingnut	Chinese Tulip Tree	West Himalayan Spruce	|	Panicle Hydrangea	Chinese Snowball
+China, woodland	Sea Hibiscus	Persian Silk Tree	Japanese Snowbell	Himalayan Birch	Siberian Elm	Japanese Zelkova	Cappadocian Maple	Japanese Emperor Oak	Dawn Redwood	|	Japanese Beautyberry	Golden Bell
+China, woodland	Cherry Bloom	Windmill Palm	Indian Gooseberry	Mango	Longan	Erman’s Birch	Indian Almond	Japanese Red Pine	Himalayan Maple	|	Himalayan Honeysuckle	Indian Barberry
+China, woodland	Himalayan Rhododendron	Tibetan Cherry	Lychee	Trident Maple	Silver Birch	Lombardy	Katsura	Japanese Linden	Chinese Sweetgum	|	Cape Jasmine
+China, orchards	Peach Tree	Apricot Tree	Apple Tree	Chinese Quince	Tibetan Cherry	Paperbark Maple	Golden Rain Tree	Rose Apple	Mango	Japanese Evergreen Oak	Chinese Elm	Japanese Zelkova	|	Japanese Spirea	Panicle Hydrangea	Cape Jasmine	Japanese Camellia
+China, orchards	Ber Tree	Sweet Orange	Cherry Plum	Kousa Dogwood	Orchid Tree	Japanese Snowbell	Lychee	Chinese Pistache	Trident Maple	Longan	Empress Tree	Japanese Pagoda Tree	|	Japanese Kerria	Japanese Beautyberry	Japanese Holly	Bearberry Cotoneaster
+Colombia, cool mountains	Geonoma undata	Polylepis	Polylepis incana	Cherimoya	Andesanthus lepidotus	Andean Podocarp	Red Cinchona	Andean Oak	Andean Alder	Ceroxylon vogelianum	Andean Cedar	Andean Walnut	Quindío Wax Palm	|	Andean Fuchsia	Andean Blueberry	Clusia multiflora	Red Angel’s Trumpet	Cavendishia bracteata	Gynoxys buxifolia	Hesperomeles ferruginea	Brachyotum ledifolium	Vaccinium floribundum	Vallea stipularis
+Colombia, rainforest	Geonoma undata	Polylepis	Attalea butyracea	Gumbo Limbo	Trumpet Tree	Balsa	Guanacaste	Crabwood	Bigleaf Mahogany	Brazil Nut Tree	|	Andean Fuchsia
+Colombia, rainforest	Black Mangrove	Red Mangrove	South American Sapote	Açaí Palm	Cecropia sciadophylla	Balsam of Peru	Oenocarpus bataua	Rubber Tree	Kapok	|	Andean Fuchsia
+Colombia, rainforest	Bactris major	Soursop	Peach Palm	Sapodilla	Pink Trumpet Tree	Moriche Palm	Iriartea deltoidea	Wild Fig	Brazilian Peroba	|	Andean Fuchsia
+Colombia, rainforest	Sugar Apple	Cashew	Black Sapote	Amazon Grape	Solitary Açaí Palm	Attalea colenda	Andean Oak	Sandbox Tree	Cavanillesia platanifolia	|	Andean Fuchsia
+Colombia, rainforest	Sea Grape	Ice Cream Bean	Yellow Mombin	Walking Palm	Cannonball Tree	Pseudobombax munguba	South American Cedar	Hanging Pod Tree	Quindío Wax Palm	|	Andean Fuchsia
+Colombia, dry country	Bactris major	Sugar Apple	Nance	Vachellia macracantha	Sandpaper Tree	Erythrina velutina	Palo Santo	Buttercup Tree	Yellow Ipê	Handroanthus chrysanthus	Pink Lapacho	Bowdichia virgilioides	Gumbo Limbo	Guanacaste	Cavanillesia platanifolia	|	Andean Blueberry	Camu Camu	Mimosa tenuiflora	Clusia multiflora	Gynoxys buxifolia	Brachyotum ledifolium	Chuquiraga jussieui	Yellow Cordia
+Colombia, river woods	Black Mangrove	Red Mangrove	Guiana Chestnut	Swamp Immortelle	Humboldt Willow	Cannonball Tree	Moriche Palm	Oenocarpus bataua	Andean Alder	Spanish Cedar	Wild Fig	|	Camu Camu	Clusia multiflora
+Colombia, river woods	White Mangrove	Erythrina velutina	Ice Cream Bean	Genip Tree	Açaí Palm	Balsa	Pseudobombax munguba	Lemonwood	Virola surinamensis	Crabwood	Sandbox Tree	|	Candle Bush
+Colombia, woodland	Geonoma undata	Sea Hibiscus	Erythrina velutina	Buttercup Tree	Handroanthus chrysanthus	Ant Tree	Mountain Immortelle	Pink Trumpet Tree	Jacaranda copaia	South American Cedar	Dipteryx micrantha	|	Firebush	Miconia theaezans
+Colombia, woodland	Buttonwood	Vachellia macracantha	Andesanthus lepidotus	Andean Coral Tree	Attalea butyracea	Andean Podocarp	Bowdichia virgilioides	Solitary Açaí Palm	Lemonwood	Andean Cedar	|	Andean Fuchsia	Cavendishia bracteata
+Colombia, woodland	Black Mangrove	Sea Grape	Palo Santo	Yellow Ipê	Pink Lapacho	Peach Palm	Gumbo Limbo	Balsam of Peru	West Indian Locust	Bigleaf Mahogany	|	Andean Blueberry	Vallea stipularis
+Colombia, woodland	Bactris major	Polylepis incana	Cashew	Rhizophora racemosa	Swamp Immortelle	Black Sapote	Trumpet Tree	Attalea colenda	Spanish Cedar	Brazilian Peroba	|	Annatto	Yellow Cordia
+Colombia, woodland	Nance	Red Mangrove	Golden Wonder Tree	Ice Cream Bean	Genip Tree	Yellow Mombin	Red Cinchona	Andean Oak	Ceroxylon vogelianum	Cavanillesia platanifolia	|	Red Angel’s Trumpet
+India, cool mountains	Himalayan Rhododendron	Himalayan Birch	Cappadocian Maple	Chinese Toon	Himalayan Horse Chestnut	Deodar Cedar	Chir Pine	Himalayan Blue Pine	West Himalayan Spruce	|	Himalayan Honeysuckle	Flaky Juniper	Indian Barberry
+India, rainforest	Grey Mangrove	Wax Apple	Indian Gooseberry	Flame of the Forest	Indian Banyan	Mango	Neem	Loop-root Mangrove	Jackfruit	Indian Almond	Java Plum	Sacred Fig	Arjun Tree	Teak	Sal	|	Jungle Geranium	Japanese Spicebush	Malabar Nut	Indian Indigo
+India, dry country	Ber Tree	Hingot	Orchid Tree	Babul	Indian Gooseberry	Ghaf Tree	Flame of the Forest	Neem	Indian Laburnum	Indian Rosewood	Chir Pine	|	Oleander	Sickle Bush	Flaky Juniper	Ber	Pilu	Kerda	Gugal	Aak	Malabar Nut	Indian Barberry	Indian Indigo
+India, river woods	Grey Mangrove	Swamp Immortelle	Loop-root Mangrove	Indian Rosewood	Java Plum	Arjun Tree	|	Oleander	Jungle Geranium	Sickle Bush	Himalayan Honeysuckle	Flaky Juniper	Japanese Holly	Ber	Pilu	Kerda	Gugal	Aak	Japanese Spicebush	Malabar Nut	Indian Barberry	Indian Indigo
+India, woodland	Grey Mangrove	Persian Silk Tree	Fish Poison Tree	Chinese Pistache	Indian Banyan	Neem	Indian Beech	Indian Almond	Himalayan Horse Chestnut	Teak	West Himalayan Spruce	|	Himalayan Honeysuckle	Japanese Spicebush
+India, woodland	Sea Hibiscus	Orchid Tree	Lychee	Beach Calophyllum	Himalayan Birch	Loop-root Mangrove	Japanese Blue Oak	Sawtooth Oak	Deodar Cedar	Himalayan Blue Pine	|	Japanese Holly	Malabar Nut
+India, woodland	Himalayan Rhododendron	Indian Gooseberry	Flame of the Forest	Swamp Immortelle	Mango	Longan	Cappadocian Maple	Chinese Toon	Arjun Tree	Sal	|	Pilu	Indian Barberry
+India, orchards	Ber Tree	Orchid Tree	Wax Apple	Lychee	Chinese Pistache	Mango	Neem	Indian Laburnum	Longan	Jackfruit	Sacred Fig	|	Jungle Geranium	Japanese Holly
+South Africa, dry country	Mediterranean Olive	African Blackwood	Babul	Camel Thorn	Tree Wisteria	African Baobab	Weeping Boer-bean	Kiaat	Sausage Tree	Wild Date Plum	|	Cape Honeysuckle	Blue Guarri	Pilu	Pincushion Protea
+South Africa, dry country	Quiver Tree	Sweet Thorn	White Karee	Flat-top Acacia	Mopane	Marula	Leadwood	Msasa	Fever Tree	African Wild Fig	|	Sickle Bush	Wild Dagga	Indian Indigo	Blushing Bride
+South Africa, river woods	Grey Mangrove	White Karee	Loop-root Mangrove	Wild Plum	Sausage Tree	Fever Tree	Wild Date Plum	African Wild Fig	White Stinkwood	Giant Yellow Fig	|	King Protea	Cape Honeysuckle	Sickle Bush	Blue Guarri	Golden Conebush	Wild Dagga	Pilu	Indian Indigo	Pincushion Protea	Blushing Bride
+South Africa, woodland	Grey Mangrove	Silver Tree	Tree Wisteria	Mopane	Weeping Boer-bean	Cape Beech	Kiaat	Cape Chestnut	White Stinkwood	Outeniqua Yellowwood	|	Cape Honeysuckle	Pilu
+South Africa, woodland	Sea Hibiscus	White Karee	Tree Fuchsia	Marula	Loop-root Mangrove	Wild Plum	Msasa	Natal Mahogany	Real Yellowwood	|	Blue Guarri
+United Kingdom, cool mountains	White Beam	Silver Birch	Downy Birch	Scots Pine	European Aspen	Wych Elm	|	Dwarf Birch	Lingonberry	Bearberry	Bog Blueberry
+United Kingdom, river woods	Grey Willow	Bay Willow	Goat Willow	Bird Cherry	Downy Birch	Black Alder	Lombardy	White Willow	|	Bog Rosemary	Bog Blueberry
+United Kingdom, woodland	Apple Tree	English Holly	English Yew	European Rowan	White Beam	Silver Birch	Lombardy	Small-leaved Lime	Field Elm	Large-leaved Lime	|	Common Box	Lingonberry
+United Kingdom, woodland	Sweet Cherry Tree	European Crab Apple	Goat Willow	Golden Ash	Bird Cherry	Scots Pine	Wild Service Tree	European Aspen	Wych Elm	|	Common Hazel	Bilberry
+United Kingdom, woodland	Grey Willow	Bay Willow	English Oak	Field Maple	European Hornbeam	Black Alder	European Beech	Horse Chestnut	Sessile Oak	|	Western Gorse	Guelder Rose
+United Kingdom, orchards	Apple Tree	Sweet Cherry Tree	Common Hawthorn	English Holly	European Crab Apple	English Yew	Field Maple	Small-leaved Lime	Horse Chestnut	|	Common Box	Common Hazel	Blackthorn	Dog Rose
+Brazil, rainforest	Geonoma schottiana	Jelly Palm	Pleroma mutabile	Caranday Palm	Açaí Palm	Cannonball Tree	Pacara Earpod Tree	Crabwood	Bigleaf Mahogany	Cariniana legalis	|	Princess Flower
+Brazil, rainforest	Geonoma undata	Cupuaçu	Grumichama	Heart of Palm	Amazon Grape	Balsa	Guanacaste	Rubber Tree	Kapok	|	Brunfelsia uniflora
+Brazil, rainforest	Black Mangrove	Cashew	Ice Cream Bean	Peach Palm	Walking Palm	Balsam of Peru	Oenocarpus bataua	Wild Fig	Tonka Bean Tree	|	Princess Flower
+Brazil, rainforest	Bactris major	Jaboticaba	Attalea butyracea	Yellow Mombin	Trumpet Tree	Moriche Palm	Iriartea deltoidea	Sandbox Tree	Brazilian Peroba	|	Brunfelsia uniflora
+Brazil, rainforest	Rio Grande Cherry	Purple Glory Tree	South American Sapote	Gumbo Limbo	Cecropia sciadophylla	Imbuia	South American Cedar	Hanging Pod Tree	Brazil Nut Tree	|	Princess Flower
+Brazil, rainforest	Red Mangrove	Golden Trumpet Tree	Silver Cecropia	Silk Floss Tree	Solitary Açaí Palm	Pseudobombax munguba	Brazilian Rosewood	Paraná Pine	Red Angelim	|	Brunfelsia uniflora
+Brazil, dry country	Vachellia caven	Kielmeyera coriacea	Stryphnodendron adstringens	Sandpaper Tree	Qualea parviflora	Peruvian Pepper Tree	Pau-terra	Leopard Tree	Bowdichia virgilioides	Myracrodruon urundeuva	|	Cerrado Powder Puff	Cochlospermum regium	Croton blanchetianus	Whitebrush
+Brazil, dry country	Bactris major	Umbu Tree	Vachellia macracantha	Hancornia speciosa	Hymenaea stigonocarpa	Buttercup Tree	Yellow Ipê	Baru Tree	Gumbo Limbo	Guanacaste	|	Camu Camu	Lychnophora ericoides	Jatropha mollissima	Trailing Lantana
+Brazil, dry country	Erythroxylum suberosum	Annona crassiflora	Commiphora leptophloeos	Erythrina velutina	Jelly Palm	Magonia pubescens	Pseudobombax longiflorum	Caranday Palm	Amburana cearensis	|	Dwarf Cashew	Baccharis dracunculifolia	Ruellia asperula	Clusia multiflora
+Brazil, dry country	Sweet Orange	Nance	Cenostigma pyramidale	Licuri Palm	Pequi	Silver Trumpet Tree	Pink Lapacho	Schinopsis brasiliensis	Silk Floss Tree	|	Wolf Apple	Mimosa tenuiflora	Combretum lanceolatum
+Brazil, river woods	Geonoma schottiana	Rio Grande Cherry	Red Mangrove	Cupuaçu	Ice Cream Bean	Swamp Immortelle	Humboldt Willow	Vochysia divergens	Pseudobombax munguba	Parapiptadenia rigida	Spanish Cedar	Sandbox Tree	|	Red Sesbania	Combretum lanceolatum
+Brazil, river woods	Black Mangrove	White Mangrove	Erythrina velutina	Silver Trumpet Tree	Pseudobombax longiflorum	Genip Tree	Açaí Palm	Balsa	Pacara Earpod Tree	Lemonwood	Crabwood	|	Camu Camu	Candle Bush
+Brazil, river woods	Brazilian Coral Tree	Cockspur Coral Tree	Brazilian Pepper Tree	Guiana Chestnut	Queen Palm	Caranday Palm	Cannonball Tree	Moriche Palm	Oenocarpus bataua	Virola surinamensis	Wild Fig	|	Brazilian Plume	Clusia multiflora
+Brazil, woodland	Geonoma schottiana	Umbu Tree	Brazilian Coral Tree	Cashew	Golden Trumpet Tree	Pseudobombax longiflorum	Baru Tree	Silk Floss Tree	Jacaranda copaia	Dipteryx micrantha	|	Princess Flower	Miconia theaezans
+Brazil, woodland	Geonoma undata	Nance	Rio Grande Cherry	Pequi	Pau-terra	Attalea butyracea	Schinopsis brasiliensis	Trumpet Tree	Lemonwood	Red Angelim	|	Firebush
+Brazil, woodland	Vachellia caven	Sea Hibiscus	Cockspur Coral Tree	Purple Glory Tree	Yellow Ipê	Queen Palm	Peach Palm	Myracrodruon urundeuva	West Indian Locust	|	Brunfelsia uniflora
+Brazil, woodland	Buttonwood	Stryphnodendron adstringens	Hancornia speciosa	Peruvian Pepper Tree	Grumichama	Pink Lapacho	Yellow Mombin	Solitary Açaí Palm	Spanish Cedar	|	Brazilian Plume
+Brazil, woodland	Black Mangrove	Vachellia macracantha	Red Mangrove	Golden Wonder Tree	Ombu	Swamp Immortelle	Mountain Immortelle	Vochysia divergens	South American Cedar	|	Climbing Fuchsia
+Brazil, woodland	Bactris major	Strawberry Guava	Erythrina velutina	Buttercup Tree	Brazilwood	Genip Tree	Bowdichia virgilioides	Balsam of Peru	Paraná Pine	|	Croton blanchetianus
+Brazil, woodland	Sweet Orange	Cenostigma pyramidale	Brazilian Pepper Tree	Magonia pubescens	Rhizophora racemosa	Ant Tree	Gumbo Limbo	Imbuia	Bigleaf Mahogany	|	Ruellia asperula
+Brazil, woodland	Kielmeyera coriacea	Surinam Cherry	Qualea parviflora	Silver Trumpet Tree	Ice Cream Bean	Leopard Tree	Amburana cearensis	Parapiptadenia rigida	Brazilian Peroba	|	Annatto
+Madagascar, cool mountains	Uapaca bojeri	Chrysalidocarpus decipiens	Strawberry Snowball Tree	High Plateau Coconut	Cape Beech	White Stinkwood	|	Dwarf Delonix	Pink Ball Tree	Dombeya spectabilis	Dracaena reflexa	Uncarina grandidieri	Uncarina roeoesliana
+Madagascar, rainforest	Baron’s Palm	Grey Mangrove	Madagascar Cycad	Golden Cane Palm	Satranala Palm	Royal Poinciana	Bismarck Palm	Madagascar Window Palm	Traveller’s Tree	Madagascar Cane Palm	Tamarind	Indian Almond	Baron’s Rosewood	Giant Yellow Fig	Grandidier’s Baobab	|	Pink Ball Tree
+Madagascar, dry country	Operculicarya pachypus	Madagascar Elephant Tree	Decary’s Delonix	Madagascar Bottle Tree	Bismarck Palm	Perrier’s Baobab	Marula	Madagascar Almond	Tamarind	African Wild Fig	Grandidier’s Baobab	|	Dwarf Delonix	Uncarina roeoesliana
+Madagascar, dry country	Hildebrandt’s Moringa	Ravenea xerophila	Uapaca bojeri	Royal Poinciana	Yellow Delonix	African Baobab	Fony Baobab	Madagascar Baobab	Suarez Baobab	Za Baobab	|	Uncarina grandidieri
+Madagascar, river woods	Baron’s Palm	Grey Mangrove	Golden Cane Palm	Traveller’s Tree	High Plateau Coconut	Swamp Immortelle	Madagascar Baobab	Majesty Palm	African Wild Fig	White Stinkwood	Giant Yellow Fig	|	Dwarf Delonix	Pink Ball Tree	Dombeya spectabilis	Dracaena reflexa	Uncarina grandidieri	Uncarina roeoesliana
+Madagascar, woodland	Baron’s Palm	Madagascar Cycad	Uapaca bojeri	Strawberry Snowball Tree	Yellow Delonix	Fony Baobab	Madagascar Cane Palm	Madagascar Almond	Colville’s Glory	White Stinkwood	|	Pink Ball Tree	Uncarina grandidieri
+Madagascar, woodland	Grey Mangrove	Golden Cane Palm	Chrysalidocarpus decipiens	Madagascar Window Palm	Perrier’s Baobab	Beach Calophyllum	Tahina Palm	Madagascar Baobab	Indian Almond	Za Baobab	|	Dombeya spectabilis
+Madagascar, woodland	Hildebrandt’s Moringa	Decary’s Delonix	Madagascar Bottle Tree	Fish Poison Tree	Marula	Swamp Immortelle	Cape Beech	Majesty Palm	Suarez Baobab	Grandidier’s Baobab	|	Dracaena reflexa
+Ecuador, cool mountains	Geonoma undata	Polylepis reticulata	Polylepis incana	Cherimoya	Andesanthus lepidotus	Polylepis pauta	Quinine Tree	Andean Podocarp	Red Cinchona	Andean Alder	Ceroxylon vogelianum	Andean Cedar	Andean Walnut	|	Clusia multiflora	Red Angel’s Trumpet	White Angel’s Trumpet	Cavendishia bracteata	Blue Iochroma	Gynoxys buxifolia	Hesperomeles ferruginea	Brachyotum ledifolium	Vaccinium floribundum	Vallea stipularis
+Ecuador, rainforest	Geonoma undata	Sea Grape	Cashew	Attalea butyracea	Yellow Mombin	Walking Palm	Solitary Açaí Palm	Balsam of Peru	Oenocarpus bataua	Crabwood	Bigleaf Mahogany	|	White Angel’s Trumpet
+Ecuador, rainforest	Black Mangrove	Red Mangrove	Galápagos Tree Daisy	South American Sapote	Açaí Palm	Cecropia sciadophylla	Cannonball Tree	Moriche Palm	Iriartea deltoidea	Wild Fig	Kapok	|	Miconia robinsoniana	Tiquilia nesiotica
+Ecuador, rainforest	Bactris major	Soursop	Ice Cream Bean	Peach Palm	Amazon Grape	Pink Trumpet Tree	Balsa	Attalea colenda	South American Cedar	Sandbox Tree	Cavanillesia platanifolia	|	White Angel’s Trumpet
+Ecuador, dry country	Bactris major	Vachellia macracantha	Sandpaper Tree	Erythrina velutina	Palo Santo	Buttercup Tree	Yellow Ipê	Ceiba insignis	Handroanthus chrysanthus	Loxopterygium huasango	Ceiba trischistandra	Cavanillesia platanifolia	|	Camu Camu	Clusia multiflora	Gynoxys buxifolia	Brachyotum ledifolium	Chuquiraga jussieui	Yellow Cordia	Scalesia affinis	Darwin’s Cotton	Galápagos Tomato	Lecocarpus pinnatifidus	Croton scouleri	Scalesia helleri
+Ecuador, river woods	Black Mangrove	Red Mangrove	Guiana Chestnut	Swamp Immortelle	Humboldt Willow	Cannonball Tree	Moriche Palm	Lemonwood	Virola surinamensis	Crabwood	Sandbox Tree	|	Camu Camu	Clusia multiflora
+Ecuador, river woods	White Mangrove	Erythrina velutina	Ice Cream Bean	Genip Tree	Açaí Palm	Balsa	Oenocarpus bataua	Andean Alder	Spanish Cedar	Wild Fig	|	Candle Bush
+Ecuador, woodland	Geonoma undata	Sea Hibiscus	Red Mangrove	Golden Wonder Tree	Yellow Ipê	Handroanthus chrysanthus	Andean Podocarp	Pink Trumpet Tree	Jacaranda copaia	Andean Cedar	|	Firebush	Blue Iochroma
+Ecuador, woodland	Buttonwood	Ecuador Ivory Palm	Erythrina velutina	Polylepis pauta	Rhizophora racemosa	Attalea butyracea	Peach Palm	Ceiba trischistandra	Lemonwood	Bigleaf Mahogany	|	Annatto	Vallea stipularis
+Ecuador, woodland	Black Mangrove	Vachellia macracantha	Andesanthus lepidotus	Buttercup Tree	Galápagos Tree Daisy	Swamp Immortelle	Yellow Mombin	Solitary Açaí Palm	Spanish Cedar	Cavanillesia platanifolia	|	Red Angel’s Trumpet	Yellow Cordia
+Ecuador, woodland	Bactris major	Sea Grape	Palo Santo	Andean Coral Tree	Ceiba insignis	Genip Tree	Mountain Immortelle	Balsam of Peru	Ceroxylon vogelianum	Dipteryx micrantha	|	Miconia theaezans	Cryptocarpus pyriformis
+Ecuador, woodland	Polylepis reticulata	Polylepis incana	Cashew	Quinine Tree	Ice Cream Bean	Ant Tree	Red Cinchona	Attalea colenda	South American Cedar	|	Cavendishia bracteata	Scalesia helleri
+Chile, cool mountains	Andean Polylepis	Chilean Firebush	Antarctic Beech	Lenga Beech	Monkey Puzzle	Chilean Cedar	Chilean Plum Yew	Coigüe	Raulí	Coihue	|	Red Angel’s Trumpet	White Angel’s Trumpet
+Chile, rainforest	Chilean Firebush	Chilean Myrtle	Winter’s Bark	Tepa	Ulmo	Coigüe	Chilean Laurel	Coihue	Patagonian Cypress	|	Chilean Guava	White Angel’s Trumpet
+Chile, dry country	Andean Polylepis	Vachellia caven	Vachellia macracantha	Peruvian Pepper Tree	Chilean Cedar	Chilean Wine Palm	|	Whitebrush
+Chile, woodland	Vachellia caven	Peruvian Pepper Tree	Kōwhai	Chilean Myrtle	Lenga Beech	Monkey Puzzle	Chilean Cedar	Chilean Plum Yew	Coigüe	Chilean Laurel	Coihue	|	Magellan Fuchsia	Chilean Guava
+Chile, woodland	Vachellia macracantha	Chilean Firebush	Antarctic Beech	Winter’s Bark	Chilean Hazelnut	Tepa	Chilean Wine Palm	Ulmo	Roble Beech	Raulí	Patagonian Cypress	|	Darwin’s Barberry	Red Angel’s Trumpet
+New Zealand, rainforest	Silver Tree Fern	Pūriri	Silver Beech	Tawa	Rimu	Kauri	|	Mānuka
+New Zealand, woodland	Apple Tree	Silver Tree Fern	Mountain Cabbage Tree	Cabbage Tree	Kōwhai	Pōhutukawa	Lancewood	Karaka	Pūriri	Tōtara	Tawa	Mataī	Rimu	Kauri	Kahikatea	|	Mānuka
+California, cool mountains	Great Basin Bristlecone Pine	Canyon Live Oak	Coulter Pine	California Black Oak	Jeffrey Pine	Giant Sequoia	Sugar Pine	|	Blue Blossom	Creosote Bush	Brittlebush	Chamise	Red Flowering Currant	California Buckwheat	Black Sage	Coyote Brush	California Flannelbush
+California, dry country	Joshua Tree	Great Basin Bristlecone Pine	Blue Oak	Torrey Pine	Coast Live Oak	Knobcone Pine	Monterey Cypress	Canyon Live Oak	Gray Pine	Coulter Pine	Valley Oak	Radiata Pine	Jeffrey Pine	|	Blue Blossom	Creosote Bush	Brittlebush	Chamise	California Buckwheat	Black Sage	Coyote Brush	California Flannelbush
+California, woodland	Blue Oak	Torrey Pine	Coast Live Oak	Monterey Cypress	Bishop Pine	Gray Pine	Garry Oak	Valley Oak	California Black Oak	White Alder	Radiata Pine	Coast Redwood	Giant Sequoia	Sugar Pine	|	Blue Blossom	Red Flowering Currant	Black Sage	Coyote Brush
+Michigan, cool mountains	Jack Pine	Quaking Aspen	Black Spruce	Tamarack	Paper Birch	Eastern White Pine	|	Labrador Tea	Lingonberry
+Michigan, river woods	Red Maple	Boxelder	Black Spruce	Black Tupelo	Kentucky Coffeetree	Tamarack	Paper Birch	Black Walnut	American Elm	American Basswood	American Sycamore	Eastern Cottonwood	|	Labrador Tea	Buttonbush	Highbush Blueberry	Red Osier Dogwood	Northern Spicebush	American Elderberry	Black Chokeberry	Winterberry
+Michigan, woodland	Pagoda Dogwood	Eastern Redbud	Sassafras	Quaking Aspen	Kentucky Coffeetree	Sugar Maple	White Oak	Eastern White Pine	American Beech	American Tulip Tree	|	Buttonbush	Northern Spicebush	American Cranberrybush	Pussy Willow	Northern Bush-honeysuckle
+Michigan, woodland	Serviceberry	Red Maple	Northern White Cedar	Black Tupelo	Northern Red Oak	Black Walnut	American Basswood	American Sycamore	Shagbark Hickory	|	Lingonberry	Common Ninebark	Nannyberry	Chokecherry
+Michigan, woodland	Flowering Dogwood	American Hophornbeam	Jack Pine	Bur Oak	Paper Birch	American Elm	Black Cherry	Eastern Hemlock	Eastern Cottonwood	|	Highbush Blueberry	American Witch-hazel	American Hazelnut	Gray Dogwood
+Asia, cool mountains	Dragon's Blood Tree	Korean Fir	Cedar of Lebanon	Oriental Spruce	Nordmann Fir	|	Dwarf Birch	Japanese Pieris	Japanese Kerria	Lingonberry	Panicle Hydrangea	Himalayan Honeysuckle	Flaky Juniper	Red Elderberry	Bearberry	Dwarf Stone Pine	Bog Blueberry	Dwarf Labrador Tea	Indian Barberry
+Asia, rainforest	Starfruit	Mangosteen	Chempedak	Durian	Rainbow Eucalyptus	Tualang	|	Jungle Geranium	Japanese Spicebush	Malabar Nut	Indian Indigo
+Asia, dry country	Almond Tree	Dragon's Blood Tree	Italian Cypress	Date Palm	Aleppo Pine	Cedar of Lebanon	|	Oleander	Sage-leaved Rockrose	Sickle Bush	Japanese Quince	Flaky Juniper	Bearberry	Ber	Pilu	Kerda	Gugal	Aak	Japanese Rose	Chinese Snowball	Golden Bell	Malabar Nut	Indian Barberry	Indian Indigo
+Asia, woodland	Pear Tree	Aleppo Pine	Sweet Chestnut	Oriental Plane	Oriental Spruce	Nordmann Fir	|	Common Box	Satsuki Azalea	Bigleaf Hydrangea	Japanese Spirea	Common Hazel	Japanese Pieris	Japanese Kerria	Lingonberry	Panicle Hydrangea	Japanese Beautyberry	Himalayan Honeysuckle	Sweet Mock Orange	Cape Jasmine	Japanese Holly	Japanese Skimmia	Japanese Camellia	Japanese Barberry	Red Elderberry	Bilberry	Pilu	Japanese Spicebush	Chinese Snowball	Golden Bell	Malabar Nut	Indian Barberry
+Asia, orchards	Almond Tree	Pear Tree	Starfruit	Mangosteen	Sweet Chestnut	Oriental Plane	Durian	|	Common Box	Satsuki Azalea	Bigleaf Hydrangea	Japanese Spirea	Jungle Geranium	Common Hazel	Japanese Kerria	Panicle Hydrangea	Japanese Beautyberry	Japanese Quince	Sweet Mock Orange	Cape Jasmine	Japanese Holly	Japanese Skimmia	Japanese Camellia	Japanese Barberry	Bearberry Cotoneaster
+Africa, dry country	Strawberry Tree	Cork Oak	Argan Tree	Carob	Doum Palm	Holm Oak	Shea Tree	Canary Island Date Palm	European Nettle Tree	Date Palm	Aleppo Pine	African Locust Bean	Atlas Cedar	African Mahogany	Maritime Pine	|	Rosemary	Oleander	Sage-leaved Rockrose	Cape Honeysuckle	Sickle Bush	Gum Rockrose	Blue Guarri	Wild Dagga	Pilu	Indian Indigo	Pincushion Protea	Blushing Bride	Dwarf Delonix	Uncarina grandidieri	Uncarina roeoesliana
+Africa, woodland	Strawberry Tree	Cork Oak	Argan Tree	Holm Oak	Canary Island Date Palm	Fiddle-leaf Fig	European Nettle Tree	Aleppo Pine	African Tulip Tree	Maritime Pine	African Pencil Cedar	|	Cape Honeysuckle	Blue Guarri	Pilu	Pink Ball Tree	Dombeya spectabilis	Dracaena reflexa	Uncarina grandidieri
+Europe, cool mountains	Mountain Pine	Golden Chain Tree	Oriental Hackberry	Portuguese Oak	Pyrenean Oak	Sycamore Maple	European Larch	Serbian Spruce	Canary Island Pine	|	Dwarf Birch	Alpine Rose	Bearberry	Bog Blueberry
+Europe, cool mountains	Mountain Birch	Mahaleb Cherry	Montpellier Maple	European Hop Hornbeam	Swiss Stone Pine	Italian Alder	Austrian Pine	Norway Spruce	European Silver Fir	|	Lingonberry	Red Elderberry	Winter Heath
+Europe, dry country	Kermes Oak	Strawberry Tree	Cork Oak	Oriental Hackberry	Montpellier Maple	Holm Oak	Manna Ash	Service Tree	Italian Cypress	Italian Stone Pine	Maritime Pine	Turkey Oak	|	Rosemary	Sage-leaved Rockrose	Blackthorn	Spanish Broom	Bearberry	Common Rock Rose
+Europe, dry country	Almond Tree	Judas Tree	Mahaleb Cherry	Carob	Almond-leaved Pear	Downy Oak	Portuguese Oak	European Nettle Tree	Aleppo Pine	Turkish Pine	Austrian Pine	Canary Island Pine	|	Oleander	Gum Rockrose	Dog Rose	Myrtle	Bell Heather
+Europe, woodland	Kermes Oak	Pear Tree	Bay Laurel	Manna Ash	European Nettle Tree	Italian Stone Pine	Turkish Hazel	Sycamore Maple	Silver Lime	Oriental Plane	Norway Spruce	|	Common Box	Lingonberry	Common Lilac	Guelder Rose
+Europe, woodland	Strawberry Tree	Cork Oak	Holm Oak	European Hop Hornbeam	Aleppo Pine	Swiss Stone Pine	Turkish Pine	European Larch	Maritime Pine	Hungarian Oak	Turkey Oak	|	Common Hazel	Myrtle	Red Elderberry
+Europe, woodland	Golden Chain Tree	Almond-leaved Pear	Downy Oak	Service Tree	Pyrenean Oak	Sweet Chestnut	Narrow-leaved Ash	Norway Maple	European White Elm	Serbian Spruce	European Silver Fir	|	Western Gorse	Sweet Mock Orange	Bilberry
+Europe, orchards	Almond Tree	Pear Tree	Judas Tree	Carob	Sweet Chestnut	Turkish Hazel	Italian Alder	Norway Maple	Silver Lime	Oriental Plane	|	Common Box	Common Hazel	Blackthorn	Dog Rose	Sweet Mock Orange	Common Lilac
+Arboretum	Jacaranda	Breadfruit	Crack Willow	|

@@ -10,6 +10,8 @@ use anyhow::{Context, Result};
 use ash::vk;
 use bytemuck::{Pod, Zeroable};
 
+type Cut<'a> = vk::AccelerationStructureTrianglesOpacityMicromapEXT<'a>;
+
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 struct Push {
@@ -34,11 +36,11 @@ impl Part {
             Part::Leaves => tree.cards() * (tree.columns - 1) * 2,
         }
     }
-    /// Of the corners that the build reads.
+    /// Of the corners that the build reads, and of the number of the mask of every triangle.
     pub fn bytes(&self, tree: &TreeRecord) -> u64 {
         match self {
             Part::Limbs => 0,
-            Part::Leaves => tree.cards() as u64 * tree.columns as u64 * 2 * 12,
+            Part::Leaves => tree.cards() as u64 * (tree.columns as u64 * 2 * 12 + (tree.columns as u64 - 1) * 2 * 4),
         }
     }
 }
@@ -59,13 +61,15 @@ pub struct Builder {
     /// Corners of cards in triangles, the same for every tree: for 2 and for 3 columns.
     order: [Buffer; 2],
     pub flags: vk::BuildAccelerationStructureFlagsKHR,
+    masks: vk::MicromapEXT,
 }
 
 /// A tree has at most so many leaves.
 const MOST_LEAVES: u32 = 1 << 18;
 
 impl Builder {
-    pub fn new(gpu: &Gpu) -> Result<Self> {
+    /// `masks`: where leaves end (masks.rs).
+    pub fn new(gpu: &Gpu, masks: vk::MicromapEXT) -> Result<Self> {
         let d = &gpu.device;
         let order = [2u32, 3].map(|columns| {
             let mut list = Vec::with_capacity(MOST_LEAVES as usize * 6 * (columns as usize - 1));
@@ -89,22 +93,31 @@ impl Builder {
                 .map_err(|e| e.1)
                 .context("the pipeline that lays out leaves")?[0];
             d.destroy_shader_module(module, None);
-            Ok(Self { layout, cards, order: [plain?, folded?], flags: vk::BuildAccelerationStructureFlagsKHR::PREFER_FAST_TRACE })
+            Ok(Self { layout, cards, order: [plain?, folded?], flags: vk::BuildAccelerationStructureFlagsKHR::PREFER_FAST_TRACE, masks })
         }
     }
 
-    fn geometry<'a>(&self, tree: &TreeRecord, part: Part, limbs: &'a RoundLimbs, corners: u64) -> vk::AccelerationStructureGeometryKHR<'a> {
-        match part {
-            Part::Limbs => limbs.geometry(),
-            Part::Leaves => triangles_geometry(corners, tree.cards() * tree.columns * 2, self.order[tree.columns as usize - 2].addr)
-                .flags(vk::GeometryFlagsKHR::NO_DUPLICATE_ANY_HIT_INVOCATION),
+    fn geometry<'a>(&self, tree: &TreeRecord, limbs: &'a RoundLimbs, leaves: &'a mut Cut<'_>, part: Part, corners: u64) -> vk::AccelerationStructureGeometryKHR<'a> {
+        if part == Part::Limbs {
+            return limbs.geometry();
         }
+        let count = tree.cards() * tree.columns * 2;
+        let mut geometry = triangles_geometry(corners, count, self.order[tree.columns as usize - 2].addr).flags(vk::GeometryFlagsKHR::NO_DUPLICATE_ANY_HIT_INVOCATION);
+        // Which mask each triangle has was written behind the corners.
+        leaves.index_type = vk::IndexType::UINT32;
+        leaves.index_buffer = vk::DeviceOrHostAddressConstKHR { device_address: corners + count as u64 * 12 };
+        leaves.index_stride = 4;
+        leaves.micromap = self.masks;
+        geometry.geometry.triangles.p_next = std::ptr::from_ref(leaves).cast();
+        geometry
     }
 
     /// Bytes of the finished structure, and of the memory that building it needs.
     pub fn sizes(&self, gpu: &Gpu, tree: &TreeRecord, part: Part) -> (u64, u64) {
         let limbs = RoundLimbs::new(tree.points, tree.pieces);
-        let geometry = [self.geometry(tree, part, &limbs, 0)];
+        let usage = [super::masks::usage(Part::Leaves.count(tree))];
+        let mut cut = Cut::default().usage_counts(&usage);
+        let geometry = [self.geometry(tree, &limbs, &mut cut, part, 0)];
         let info = vk::AccelerationStructureBuildGeometryInfoKHR::default()
             .ty(vk::AccelerationStructureTypeKHR::BOTTOM_LEVEL)
             .flags(self.flags)
@@ -133,7 +146,9 @@ impl Builder {
     /// Builds what rays meet.
     pub fn record_builds(&self, gpu: &Gpu, cb: vk::CommandBuffer, jobs: &[Job]) {
         let limbs: Vec<_> = jobs.iter().map(|j| RoundLimbs::new(j.tree.points, j.tree.pieces)).collect();
-        let geometries: Vec<_> = jobs.iter().zip(&limbs).map(|(j, l)| [self.geometry(&j.tree, j.part, l, j.corners)]).collect();
+        let usages: Vec<_> = jobs.iter().map(|j| [super::masks::usage(Part::Leaves.count(&j.tree))]).collect();
+        let mut cuts: Vec<_> = usages.iter().map(|u| Cut::default().usage_counts(u)).collect();
+        let geometries: Vec<_> = jobs.iter().zip(&limbs).zip(&mut cuts).map(|((j, l), c)| [self.geometry(&j.tree, l, c, j.part, j.corners)]).collect();
         let ranges: Vec<_> = jobs.iter().map(|j| [vk::AccelerationStructureBuildRangeInfoKHR::default().primitive_count(j.part.count(&j.tree))]).collect();
         let infos: Vec<_> = jobs
             .iter()

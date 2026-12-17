@@ -733,7 +733,8 @@ impl App {
             std::env::set_var("SI_DUMP_ATLAS", prefix);
         }
         let t = Instant::now();
-        let (pack, cat) = catalog::load("assets/species", &a.asset, "assets/textures", a.species.as_deref())?;
+        // (the living forest has nothing that was scanned or made by hand)
+        let (pack, cat) = if a.live.is_some() { catalog::empty() } else { catalog::load("assets/species", &a.asset, "assets/textures", a.species.as_deref())? };
         // (the snow scene, and the globe, where snow lies by the climate: the snow-laden forks of
         // the conifers as well, tools/snow_trees.py)
         let forks = if a.globe { globe::snow::enabled() } else { a.biome.as_deref() == Some("snow") };
@@ -825,7 +826,9 @@ impl App {
         if park {
             world::set_park();
         }
-        let mut world = if a.globe {
+        let world = if a.live.is_some() {
+            world::World::hills(live::land::height, 8.0, 8000.0)
+        } else if a.globe {
             world::World::empty()
         } else if a.gallery {
             world::World::gallery(&pack.trees, &cat)
@@ -834,10 +837,6 @@ impl App {
         } else {
             world::World::generate(&pack.trees, &cat, a.radius)
         };
-        if a.live.is_some() {
-            // (the undergrowth, rocks and grass stay)
-            world.trees.retain(|t| cat.variants[t.variant as usize].kind != catalog::Kind::Tree);
-        }
         println!("World: {} trees, terrain {} tris ({:.2}s)", world.trees.len(), world.terrain.tri_count(), t.elapsed().as_secs_f32());
         // Walking (not on the globe; a capture run keeps the camera it was given unless asked)
         let walk_on = a.walk.unwrap_or(park && a.shot.is_none() && a.bench_move == 0.0 && !a.fly);

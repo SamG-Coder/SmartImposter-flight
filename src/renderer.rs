@@ -1079,7 +1079,7 @@ fn create_rt_pipeline_for(gpu: &Gpu, layout: vk::PipelineLayout, rgen: &[u8], pr
         groups.push(group(vk::RayTracingShaderGroupTypeKHR::TRIANGLES_HIT_GROUP, u, 10, u, u));
         groups.push(group(vk::RayTracingShaderGroupTypeKHR::TRIANGLES_HIT_GROUP, u, 11, 12, u));
     }
-    let mut flags = vk::PipelineCreateFlags2CreateInfoKHR::default().flags(vk::PipelineCreateFlags2KHR::from_raw(crate::live::nv::PIPELINE_ALLOW_ROUND_LIMBS));
+    let mut flags = vk::PipelineCreateFlags2CreateInfoKHR::default().flags(vk::PipelineCreateFlags2KHR::from_raw(crate::live::nv::PIPELINE_FLAGS));
     let mut info = vk::RayTracingPipelineCreateInfoKHR::default()
         .stages(&stages)
         .groups(&groups)
@@ -3724,7 +3724,7 @@ census: impostor plants {} in {} tiles ({} in the {} tiles touching the view): {
         self.profile.cpu_lod += t_lod.elapsed().as_secs_f64() * 1000.0;
         if let Some(live) = self.live.as_mut() {
             let forward = Vec3::new(g.cam_fwd[0], g.cam_fwd[1], g.cam_fwd[2]);
-            live.prepare(&self.world, cam, forward, 2.0 * g.cam_up[3] / self.swap.extent.height as f32);
+            live.prepare(cam, forward, 2.0 * g.cam_up[3] / self.swap.extent.height as f32);
         }
         // Globe mode: the CPU half of streaming (tile choice, worker requests, TLAS instances, mesh
         // LOD) overlaps the previous frame's GPU work; uploads follow the fence.

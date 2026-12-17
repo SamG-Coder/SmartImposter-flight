@@ -42,7 +42,7 @@ void main() {
     vec3 shaded = normalize(shape + around * bump.x + d * bump.y);
 
     mat3 toWorld = mat3(gl_ObjectToWorldEXT);
-    pl.albedo = min(albedo * barkTint(live[id], limb, t, hit.y), vec3(0.9));
+    pl.albedo = natural(albedo * barkTint(live[id], limb, t, hit.y), 0.72);
     pl.t = gl_HitTEXT;
     pl.n = normalize(toWorld * shaded);
     pl.ng = normalize(toWorld * n);

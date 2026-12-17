@@ -1377,6 +1377,30 @@ impl World {
         Self::build_flat()
     }
 
+    /// The land of the living forest (live/land.rs): hills from a formula, `step` m between its points up to `near` m.
+    pub fn hills(height: fn(f32, f32) -> f32, step: f32, near: f32) -> Self {
+        let mut half = vec![0.0f32];
+        let (mut x, mut wide) = (0.0, step);
+        while x < TERRAIN_HALF {
+            if x >= near {
+                wide = (wide * 1.03).min(400.0);
+            }
+            x += wide;
+            half.push(x.min(TERRAIN_HALF));
+        }
+        let mut xs: Vec<f32> = half.iter().skip(1).rev().map(|v| -v).collect();
+        xs.extend_from_slice(&half);
+        let n = xs.len();
+        let mut heights = vec![0.0; n * n];
+        par_rows(n, n, &mut heights, |j, row| {
+            for (i, h) in row.iter_mut().enumerate() {
+                *h = height(xs[i], xs[j]);
+            }
+        });
+        let terrain = Self::mesh(&xs, &heights, &[], &[], &[]);
+        World { terrain, trees: Vec::new(), xs, heights, water: Vec::new(), bank: Vec::new(), depth: Vec::new(), cover: Vec::new(), forest_radius: 0.0, grass: Vec::new() }
+    }
+
     fn build_flat() -> Self {
         let xs: Vec<f32> = (0..=256).map(|i| i as f32 * 12.0 - 1536.0).collect();
         let heights = vec![0.0; xs.len() * xs.len()];

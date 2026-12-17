@@ -42,7 +42,7 @@ void main() {
     vec3 uv = vec3(tgPlaceInPicture(tile, on.x, on.y), float(t.look));
     float texels = float(textureSize(livePictures[LEAF], 0).x) * 0.5;
     float lod = clamp(log2(max(footprintAt(gl_HitTEXT) * texels / size, 1e-6)), 0.0, 8.0);
-    vec3 albedo = min(textureLod(livePictures[LEAF], uv, lod).rgb * colour, vec3(0.85));
+    vec3 albedo = natural(textureLod(livePictures[LEAF], uv, lod).rgb * colour, petal ? 0.8 : 0.5);
     vec2 bump = textureLod(livePictures[LEAF_NORMAL], uv, lod).rg * 2.0 - 1.0;
 
     bool under = dot(normal, gl_ObjectRayDirectionEXT) > 0.0;
@@ -59,5 +59,5 @@ void main() {
     pl.shadowMask = 0xFFu;
     // Light comes through yellower than it went in. Needles are too thick for much of it.
     bool needles = (t.foliage.flags & TG_NEEDLES) != 0u;
-    pl.trans = petal ? albedo * 0.7 : albedo * (needles ? vec3(0.35, 0.38, 0.2) : vec3(1.05, 1.1, 0.5));
+    pl.trans = petal ? albedo * 0.7 : albedo * (needles ? vec3(0.28, 0.3, 0.18) : vec3(0.95, 1.0, 0.5));
 }

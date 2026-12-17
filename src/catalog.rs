@@ -175,6 +175,12 @@ pub fn load(dir: &str, fallback: &str, fallback_tex: &str, only: Option<&str>) -
     Ok((pack, cat))
 }
 
+/// Nothing at all: the living forest (live/) brings its own.
+pub fn empty() -> (TreePack, Catalog) {
+    let pack = TreePack { meshes: Vec::new(), trees: Vec::new() };
+    (pack, Catalog { species: Vec::new(), variants: Vec::new(), mesh_species: Vec::new(), mesh_alpha: Vec::new(), ground: GROUND_LAYERS.iter().map(|_| None).collect() })
+}
+
 /// The species packs of another directory, added to a loaded catalog (the snow scene's forks).
 pub fn add_dir(mut pack: TreePack, mut cat: Catalog, dir: &str) -> Result<(TreePack, Catalog)> {
     let any = std::fs::read_dir(dir).map(|rd| rd.filter_map(|e| e.ok()).any(|e| e.path().extension().is_some_and(|x| x == "json"))).unwrap_or(false);

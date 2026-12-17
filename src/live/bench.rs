@@ -104,7 +104,7 @@ pub fn run(gpu: &Gpu, sheet: Option<&str>) -> Result<()> {
     let d = &gpu.device;
     let queries = unsafe { d.create_query_pool(&vk::QueryPoolCreateInfo::default().query_type(vk::QueryType::TIMESTAMP).query_count(2), None)? };
 
-    geometry(gpu, &grow, queries)?;
+    geometry(gpu, &grow, &pictures, queries)?;
 
     println!("\n  height   trees   a tree   10,000 a second, per 60 fps frame   leaves");
     let toward = Vec3::new(0.35, 0.25, 0.9).normalize();
@@ -163,10 +163,10 @@ pub fn run(gpu: &Gpu, sheet: Option<&str>) -> Result<()> {
 }
 
 /// How long the card takes to build real 3D trees, and how much memory they need.
-fn geometry(gpu: &Gpu, grow: &dyn Fn(usize, Detail) -> Result<Vec<(TreeRecord, Vec<u8>)>>, queries: vk::QueryPool) -> Result<()> {
+fn geometry(gpu: &Gpu, grow: &dyn Fn(usize, Detail) -> Result<Vec<(TreeRecord, Vec<u8>)>>, pictures: &Pictures, queries: vk::QueryPool) -> Result<()> {
     const COUNT: usize = 48;
     let d = &gpu.device;
-    let mut builder = Builder::new(gpu)?;
+    let mut builder = Builder::new(gpu, pictures.masks.map)?;
     println!("\n  real 3D trees, {COUNT} at a time");
     println!("  built for  what                     pieces          laid out      built      million a second        memory   compacted");
     let fast = [(vk::BuildAccelerationStructureFlagsKHR::PREFER_FAST_TRACE, "tracing"), (vk::BuildAccelerationStructureFlagsKHR::PREFER_FAST_BUILD, "speed  ")];

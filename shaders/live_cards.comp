@@ -38,7 +38,12 @@ void main() {
         leaf.halfWidth = own.half_width / own.size;
         leaf.side = own.side;
         leaf.normal = own.normal;
+        leaf.tile = own.tile;
     }
+    // Which mask each triangle of the card has (masks.rs): they lie behind the corners of all cards.
+    uint triangles = (t.columns - 1u) * 2u;
+    Tiles masks = Tiles(uint64_t(cs.corners) + uint64_t((t.spray_leaves + t.leaf_count) * t.columns * 2u) * 12ul);
+    for (uint k = 0u; k < triangles; k++) masks.v[n * triangles + k] = (t.look * 4u + leaf.tile) * 6u + (t.columns == 2u ? k : 2u + k);
     leaf.size *= t.leaf_scale;
     for (uint c = 0u; c < t.columns * 2u; c++) {
         float x = float(c % t.columns) * 2.0 / float(t.columns - 1u) - 1.0, y = float(c / t.columns);
