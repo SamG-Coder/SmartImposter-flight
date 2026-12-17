@@ -1,4 +1,73 @@
-# SmartImposter
+# SmartImposter: the living forest
+
+**A fork of [SmartImposter](https://github.com/SamG-Coder/SmartImposter) in which nothing is loaded: every tree is
+grown by [TreeGen native](https://github.com/SamG-Coder/treegen-native) while the camera flies towards it, each from
+its own seed.** No scanned plants, no ground scans, no files read during the flight.
+
+![Flying over the living forest, 1440p, DLSS-RR Quality](docs/images/living/flight.jpg)
+
+```
+git clone --recursive https://github.com/SamG-Coder/SmartImposter-flight
+cargo build --release
+target/release/smart_imposter --live --live-fly 195 --size 2560x1440 --dlss quality
+```
+
+It flies by itself at 195 m/s (700 km/h). Any of `W A S D Q E` takes over; a left click captures the mouse; the
+wheel sets the speed. Everything below the next heading is the original renderer, which this fork leaves as it is.
+
+### How a tree gets on the screen
+
+The land is a formula. Which tree stands where, of which of TreeGen's 691 kinds of tree and 192 of bushes, how tall
+and from which seed, follows from the place alone (`src/live/land.rs`): 206 woods by country and landscape, taken
+from TreeGen's own catalogue. So the same place always grows the same tree, and no two trees share a shape.
+
+| Distance | What it is | Made by |
+|---|---|---|
+| the nearest 32 trees | TreeGen's complete close-up tree: bark with its relief, cards and modelled leaves | all cores, 25 ms a tree |
+| to 200 m | every plant on its own: limbs as round tapered pieces that the card meets in hardware, every leaf a card | a skeleton from TreeGen (0.5 ms), the rest on the graphics card |
+| to 2 km | all plants of a 32 m square as one grove, with fewer and larger leaves the farther it is | the same, built in one go |
+| to 12 km | Smart Imposters, as the original draws its forests | `bake.rgen`, from a tree of each kind, at start |
+
+TreeGen only works out where limbs run and where sprays of leaves begin. Its random numbers can be entered at any
+position, so a compute shader places every leaf on its own, exactly where TreeGen would: 45 million leaf corners on
+639 kinds of trees agree with TreeGen's own meshes to 0.0000022 of a tree's height (`--live-check`). Leaves are cut
+out of their pictures by opacity micromaps; shaders only look at the picture along a leaf's edge.
+
+A far tree stands on the place where its real tree will grow, as tall and in the same tint, and is left out while that
+one stands. Its impostor is traced with the hit shaders that real trees have, so the two agree by construction:
+
+![The same trees, real (above) and as impostors only from 30 m, far closer than they are meant to be seen](docs/images/living/real_and_impostor.jpg)
+
+### Measured
+
+On a GeForce RTX 5080 (16 GB) and a Ryzen 7 9800X3D, 2560x1440, DLSS Ray Reconstruction Quality, flying 6 km at
+700 km/h:
+
+| | |
+|---|---|
+| Frame time | 17.2 ms on average (58 fps), 21.3 ms at the 99th percentile, 4 frames of 2,095 above 33 ms |
+| New trees | 4,300 to 7,000 a second in that flight; up to 12,000 in others |
+| Standing as real geometry at once | up to 28,000 plants, 87 million triangles |
+| Impostors of all 691 kinds of tree | baked in 10.7 s, 1.35 GB, 144 directions each |
+| Read from disk during the flight | nothing |
+
+### What it needs, and what is not done
+
+- An NVIDIA card with `VK_NV_ray_tracing_linear_swept_spheres` and `VK_EXT_opacity_micromap`, and about 14 GB of its
+  memory. It has only ever run on the machine above.
+- The Vulkan SDK (for `glslangValidator`) and a C++23 compiler for TreeGen. DLSS is optional as in the original (set
+  `DLSS_SDK`); without it the flight has not been measured.
+- Starting takes about 100 s: the ray tracing pipelines, painting bark and leaves of 883 kinds, baking 691 impostors.
+- The aim was no frame above 16.6 ms. It is not met yet.
+- Bark and leaf pictures are 512 texels wide, not TreeGen's largest.
+- The ground is one mesh made at start in a plain meadow colour. It is not streamed like the plants.
+- TreeGen's tallest eucalypts have the leaves of a small tree and read as bare white poles from afar.
+
+![Royal palms, blossom and shade from close by](docs/images/living/close.jpg)
+
+---
+
+# SmartImposter (the original renderer)
 
 **A hardware ray-traced renderer of forests and of the whole Earth, written from scratch in Rust +
 Vulkan. Every plant beyond its mesh distance is a parallax octahedral impostor evaluated by the RTX

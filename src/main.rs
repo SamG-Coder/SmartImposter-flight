@@ -1560,17 +1560,9 @@ impl App {
             s.vel = Vec3::ZERO;
         }
 
-        if s.pilot.is_some() {
-            // (--test-flight: the camera follows the aircraft, below)
-        } else if let Some(flight) = s.flight.as_mut() {
-            let live = s.r.live.as_ref().expect("a living forest");
-            // (the first trees grow before the flight begins)
-            let begun = flight.flown > 0.0 || live.is_complete();
-            let (pos, yaw, pitch) = flight.step(if begun { dt } else { 0.0 });
-            s.cam.pos = pos;
-            s.cam.yaw = yaw;
-            s.cam.pitch = pitch;
-            (s.yaw_target, s.pitch_target) = (yaw, pitch);
+        // The living forest's counters, once a second.
+        if let Some(live) = s.r.live.as_ref() {
+            let flown = s.flight.as_ref().map_or(0.0, |f| f.flown);
             s.live_then.2 = s.live_then.2.max(raw_dt * 1000.0);
             s.live_frames += 1;
             if s.live_then.0.elapsed().as_secs_f32() >= 1.0 {
@@ -1584,7 +1576,7 @@ impl App {
                     (now.parts_ms[0] - then.parts_ms[0]) / s.live_frames.max(1) as f64,
                     (now.parts_ms[1] - then.parts_ms[1]) / s.live_frames.max(1) as f64,
                     (now.parts_ms[2] - then.parts_ms[2]) / s.live_frames.max(1) as f64,
-                    flight.flown,
+                    flown,
                     (now.new - then.new) as f32 / seconds,
                     (now.grown - then.grown) as f32 / seconds,
                     now.standing,
@@ -1601,6 +1593,26 @@ impl App {
                 s.live_frames = 0;
                 s.render_ms = 0.0;
             }
+        }
+        // (any movement key takes over from the flight over the living forest, at its speed)
+        if input != Vec3::ZERO {
+            if let Some(flight) = s.flight.take() {
+                s.base_speed = flight.speed.min(300.0);
+                s.yaw_target = s.cam.yaw;
+                s.pitch_target = s.cam.pitch;
+                s.vel = s.cam.basis().0 * flight.speed;
+            }
+        }
+        if s.pilot.is_some() {
+            // (--test-flight: the camera follows the aircraft, below)
+        } else if let Some(flight) = s.flight.as_mut() {
+            // (the first trees grow before the flight begins)
+            let begun = flight.flown > 0.0 || s.r.live.as_ref().is_some_and(|l| l.is_complete());
+            let (pos, yaw, pitch) = flight.step(if begun { dt } else { 0.0 });
+            s.cam.pos = pos;
+            s.cam.yaw = yaw;
+            s.cam.pitch = pitch;
+            (s.yaw_target, s.pitch_target) = (yaw, pitch);
         } else if s.fly_on {
             s.fly_dist += self.args.fly_speed * dt;
             let (pos, yaw, pitch) = s.path.camera(&s.r.world, s.fly_dist);
