@@ -212,12 +212,12 @@ impl Gpu {
                 f12 = f12.shader_buffer_int64_atomics(true).shader_subgroup_extended_types(true);
             }
             let mut clock_f = vk::PhysicalDeviceShaderClockFeaturesKHR::default().shader_subgroup_clock(true).shader_device_clock(true);
-            let mut f13 = vk::PhysicalDeviceVulkan13Features::default().synchronization2(true).maintenance4(true);
+            let mut f13 = vk::PhysicalDeviceVulkan13Features::default().synchronization2(true).maintenance4(true).dynamic_rendering(true).shader_demote_to_helper_invocation(true);
             let mut as_f = vk::PhysicalDeviceAccelerationStructureFeaturesKHR::default().acceleration_structure(true);
             let mut rt_f = vk::PhysicalDeviceRayTracingPipelineFeaturesKHR::default().ray_tracing_pipeline(true);
             let mut ser_f = vk::PhysicalDeviceRayTracingInvocationReorderFeaturesNV::default().ray_tracing_invocation_reorder(true);
             let mut f2 = vk::PhysicalDeviceFeatures2::default()
-                .features(vk::PhysicalDeviceFeatures::default().shader_int64(true))
+                .features(vk::PhysicalDeviceFeatures::default().shader_int64(true).shader_clip_distance(true))
                 .push_next(&mut f12)
                 .push_next(&mut f13)
                 .push_next(&mut as_f)

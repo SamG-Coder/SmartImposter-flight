@@ -18,6 +18,7 @@ mod flight;
 mod flypath;
 mod globe;
 mod lawn;
+mod live;
 mod gamepad;
 mod pilot;
 mod textures;
@@ -85,6 +86,10 @@ struct Args {
     validation: bool,
     vsync: bool,
     gallery: bool,
+    /// `--live-bench`: measure how fast living trees grow and bake (live/bench.rs), then leave
+    live_bench: bool,
+    /// `--live-check`: do the shaders place leaves as TreeGen does (live/check.rs)? Then leave
+    live_check: bool,
     /// `--park`: hills of lawn with groves and single trees (world.rs World::park), walked
     park: bool,
     /// `--walk on|off`: the first-person walking camera (walk.rs) instead of the fly camera
@@ -184,6 +189,8 @@ fn parse_args() -> Args {
         validation: std::env::var("SI_VALIDATION").is_ok(),
         vsync: false,
         gallery: false,
+        live_bench: false,
+        live_check: false,
         park: false,
         walk: None,
         rider: None,
@@ -417,6 +424,14 @@ fn parse_args() -> Args {
             }
             "--cine-stills" => a.cine_stills = next.split(';').filter_map(|x| x.trim().parse().ok()).collect(),
             "--tour-pace" => a.tour_pace = next.parse().unwrap_or(1000.0 / 60.0),
+            "--live-check" => {
+                a.live_check = true;
+                i -= 1;
+            }
+            "--live-bench" => {
+                a.live_bench = true;
+                i -= 1;
+            }
             "--gallery" => {
                 a.gallery = true;
                 i -= 1;
@@ -694,6 +709,16 @@ impl App {
                     .with_inner_size(winit::dpi::PhysicalSize::new(a.width, a.height)),
             )?,
         );
+        if a.live_bench || a.live_check {
+            let gpu = gpu::Gpu::new(window.display_handle()?.as_raw(), window.window_handle()?.as_raw(), a.validation)?;
+            println!("GPU: {}", gpu.device_name);
+            if a.live_check {
+                live::check::run(&gpu)?;
+            } else {
+                live::bench::run(&gpu, a.shot.as_deref())?;
+            }
+            std::process::exit(0);
+        }
         if let Some(prefix) = &a.dump_atlas {
             std::env::set_var("SI_DUMP_ATLAS", prefix);
         }

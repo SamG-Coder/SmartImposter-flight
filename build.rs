@@ -5,6 +5,7 @@ use std::{env, path::PathBuf, process::Command};
 
 fn main() {
     build_dlss();
+    build_treegen();
     let out = PathBuf::from(env::var("OUT_DIR").unwrap());
     let glslang = env::var("VULKAN_SDK")
         .ok()
@@ -23,11 +24,12 @@ fn main() {
     }
     println!("cargo:rustc-env=SI_WORLD_CODE={code:016x}");
     println!("cargo:rerun-if-changed=shaders");
+    println!("cargo:rerun-if-changed=vendor/treegen/shaders");
     for entry in std::fs::read_dir("shaders").expect("shaders dir") {
         let path = entry.unwrap().path();
         println!("cargo:rerun-if-changed={}", path.display());
         let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
-        if !matches!(ext, "rgen" | "rmiss" | "rchit" | "rint" | "rahit" | "comp") {
+        if !matches!(ext, "rgen" | "rmiss" | "rchit" | "rint" | "rahit" | "comp" | "vert" | "frag") {
             continue;
         }
         let name = path.file_name().unwrap().to_str().unwrap();
@@ -67,7 +69,7 @@ fn main() {
 
 fn compile(glslang: &PathBuf, src: &PathBuf, dst: &PathBuf, defines: &[&str]) {
     let result = Command::new(glslang)
-        .args(["--target-env", "vulkan1.3", "-V", "-Ishaders"])
+        .args(["--target-env", "vulkan1.3", "-V", "-Ishaders", "-Ivendor/treegen/shaders"])
         .args(defines)
         .arg(src)
         .arg("-o")
@@ -82,6 +84,31 @@ fn compile(glslang: &PathBuf, src: &PathBuf, dst: &PathBuf, defines: &[&str]) {
             String::from_utf8_lossy(&result.stderr)
         );
     }
+}
+
+/// TreeGen, which grows the living trees (src/live), as a part of this program.
+fn build_treegen() {
+    const ROOT: &str = "vendor/treegen";
+    println!("cargo:rerun-if-changed={ROOT}/src");
+    println!("cargo:rerun-if-changed={ROOT}/include");
+    let mut sources = Vec::new();
+    let mut folders = vec![PathBuf::from(ROOT).join("src")];
+    while let Some(folder) = folders.pop() {
+        for entry in std::fs::read_dir(&folder).expect("TreeGen is missing: git submodule update --init") {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                folders.push(path);
+            } else if path.extension().is_some_and(|e| e == "cpp") {
+                sources.push(path);
+            }
+        }
+    }
+    let mut build = cc::Build::new();
+    build.cpp(true).files(&sources).include(format!("{ROOT}/include")).include(format!("{ROOT}/src")).define("TG_BUILD", None).opt_level(2).warnings(false);
+    for flag in ["/std:c++latest", "/EHsc", "/utf-8", "/bigobj", "/fp:precise", "/permissive-"] {
+        build.flag(flag);
+    }
+    build.compile("treegen");
 }
 
 /// DLSS Ray Reconstruction is optional: with DLSS_SDK set to the SDK root (include/, lib/), the

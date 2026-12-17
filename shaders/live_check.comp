@@ -1,0 +1,26 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#define LIVE_NO_PUSH
+#include "live.glsl"
+// `--live-check`: writes down where the shaders put the corners of every leaf in the sprays of a tree.
+Points points;
+#define TG_POINT(i) points.v[i].at
+#include "leaves.glsl"
+layout(local_size_x = 64) in;
+
+struct Corner { vec3 at; vec2 uv; vec3 colour; };
+layout(buffer_reference, scalar, buffer_reference_align = 4) writeonly buffer Corners { Corner v[]; };
+layout(push_constant, scalar) uniform Check { Trees trees; Corners corners; uint tree; uint pad; } ck;
+
+void main() {
+    LiveTree t = ck.trees.v[ck.tree];
+    uint n = gl_GlobalInvocationID.x;
+    if (n >= t.spray_leaves) return;
+    points = t.points;
+    uint slot = t.slots.v[n];
+    TgPlacedLeaf leaf = tgLeaf(t.foliage, t.sprays.v[slot >> 16], slot & 0xFFFFu);
+    for (uint c = 0u; c < 4u; c++) {
+        float x = (c & 1u) != 0u ? 1.0 : -1.0, y = (c & 2u) != 0u ? 1.0 : 0.0;
+        ck.corners.v[n * 4u + c] = Corner(tgCorner(t.foliage, leaf, x, y), tgPlaceInPicture(leaf.tile, x, y), leaf.colour);
+    }
+}
