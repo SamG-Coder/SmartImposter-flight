@@ -14,27 +14,23 @@ layout(location = 5) out float depth_out;
 void main() {
     LiveBake b = pc.bakes.v[pc.bake];
     LiveTree t = pc.trees.v[b.tree];
-    LivePoint p = t.points.v[gl_InstanceIndex];
-    if ((p.look >> 31) != 0u || gl_InstanceIndex + 1u >= t.point_count) {
-        gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
-        for (int i = 0; i < 4; i++) gl_ClipDistance[i] = -1.0;
-        return;
-    }
-    LivePoint q = t.points.v[gl_InstanceIndex + 1];
-    LivePoint end = (gl_VertexIndex & 2) != 0 ? q : p;
+    uint first = t.pieces.v[gl_InstanceIndex], which = first + uint((gl_VertexIndex >> 1) & 1);
+    TgPoint p = t.points.v[first], q = t.points.v[first + 1u], end = which == first ? p : q;
+    uint spot = t.spots.v[which];
+    TgLimb limb = t.limbs.v[spot >> 16];
+    float along = float(spot & 0xFFFFu) / 65535.0;
     float side = (gl_VertexIndex & 1) != 0 ? 1.0 : -1.0;
     vec3 run = q.at - p.at;
     vec3 flat_run = run - b.toward * dot(run, b.toward);
     vec3 over = dot(flat_run, flat_run) > 1e-10 ? normalize(cross(b.toward, flat_run)) : b.right;
-    float radius = max(unpackHalf2x16(end.look & 0xFFFFu).x, b.thinnest * 0.5);
+    float radius = max(end.radius, b.thinnest * 0.5);
     vec3 at = end.at + over * (side * radius);
     // pieces overlap a little, so that no gaps open at bends
     at += normalize(run + vec3(0, 1e-9, 0)) * ((gl_VertexIndex & 2) != 0 ? 0.3 : -0.3) * radius;
-    float open = float((p.look >> 16) & 255u) / 255.0, young = float((p.look >> 24) & 127u) / 127.0;
-    colour = mix(t.bark, t.young, young) * open;
+    colour = barkTint(t, limb, along, end.at.y) * mix(limb.open_foot, limb.open_end, along);
     across = over;
     facing = normalize(cross(run, over) * sign(dot(cross(run, over), b.toward)) + vec3(0, 1e-9, 0));
-    place_on = vec2(side, length(end.at) * t.bark_scale);
+    place_on = vec2(side, along * limb.len / limb.tile_height + limb.phase);
     look = t.look;
     place(b, at + facing * radius);
 }

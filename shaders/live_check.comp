@@ -18,7 +18,7 @@ void main() {
     if (n >= t.spray_leaves) return;
     points = t.points;
     uint slot = t.slots.v[n];
-    TgPlacedLeaf leaf = tgLeaf(t.foliage, t.sprays.v[slot >> 16], slot & 0xFFFFu);
+    TgPlacedLeaf leaf = tgLeaf(t.foliage, t.sprays.v[slot >> 16], slot & 0x3FFFu);
     for (uint c = 0u; c < 4u; c++) {
         float x = (c & 1u) != 0u ? 1.0 : -1.0, y = (c & 2u) != 0u ? 1.0 : 0.0;
         ck.corners.v[n * 4u + c] = Corner(tgCorner(t.foliage, leaf, x, y), tgPlaceInPicture(leaf.tile, x, y), leaf.colour);

@@ -1,7 +1,9 @@
 //! `--live-bench`: how long it takes to grow and bake living trees, and a sheet of them to look at.
 
-use super::bake::{fill, pack, BakeRecord, Baker, Tile, TreeRecord};
-use super::treegen::{paint, tree_species, Grower, Recipe};
+use super::bake::{fill, pack, packed_size, BakeRecord, Baker, Detail, Tile, TreeRecord};
+use super::geometry::{Builder, Job, Part};
+use super::pictures::Pictures;
+use super::treegen::{tree_species, Grower, Recipe};
 use crate::gpu::{Gpu, Image};
 use anyhow::Result;
 use ash::vk;
@@ -41,35 +43,27 @@ pub fn on_all_cores<T: Send, S>(count: usize, start: impl Fn() -> S + Sync, work
 pub fn run(gpu: &Gpu, sheet: Option<&str>) -> Result<()> {
     let species = tree_species();
     let start = Instant::now();
-    let looks = on_all_cores(
-        species.len(),
-        || (),
-        |_, i| {
-            let mut recipe = Recipe::new(&species[i])?;
-            recipe.set(c"resolution", 256.0)?;
-            paint(&recipe)
-        },
-    )
-    .into_iter()
-    .collect::<Result<Vec<_>>>()?;
+    let mut pictures = Pictures::new(gpu, &species, 256)?;
     println!("pictures of {} species painted in {:.2} s", species.len(), start.elapsed().as_secs_f32());
 
     let start = Instant::now();
-    let grown = on_all_cores(
-        TREES,
-        || Grower::new().expect("no memory for a skeleton"),
-        |grower, i| -> Result<(TreeRecord, Vec<u8>)> {
-            let number = i * 7 % species.len();
-            let mut recipe = Recipe::new(&species[number])?;
-            recipe.set(c"seed", (1 + i * 7919 % 99991) as f64)?;
-            let bark_scale = recipe.number(c"barkScale")? as f32;
-            let mut bytes = Vec::new();
-            let record = pack(&grower.grow(&recipe)?, number as u32, bark_scale, &mut bytes);
-            Ok((record, bytes))
-        },
-    )
-    .into_iter()
-    .collect::<Result<Vec<_>>>()?;
+    let grow = |count: usize, detail: Detail| {
+        on_all_cores(
+            count,
+            || Grower::new().expect("no memory for a skeleton"),
+            |grower, i| -> Result<(TreeRecord, Vec<u8>)> {
+                let number = i * 7 % species.len();
+                let mut recipe = Recipe::new(&species[number])?;
+                recipe.set(c"seed", (1 + i * 7919 % 99991) as f64)?;
+                let grown = grower.grow(&recipe)?;
+                let mut bytes = vec![0; packed_size(&grown, detail)];
+                Ok((pack(&grown, number as u32, detail, &mut bytes), bytes))
+            },
+        )
+        .into_iter()
+        .collect::<Result<Vec<_>>>()
+    };
+    let grown = grow(TREES, Detail::FULL)?;
     let seconds = start.elapsed().as_secs_f64();
     let bytes: usize = grown.iter().map(|g| g.1.len()).sum();
     println!(
@@ -79,7 +73,7 @@ pub fn run(gpu: &Gpu, sheet: Option<&str>) -> Result<()> {
         bytes as f64 / TREES as f64 / 1024.0
     );
 
-    let usage = vk::BufferUsageFlags::STORAGE_BUFFER;
+    let usage = vk::BufferUsageFlags::STORAGE_BUFFER | vk::BufferUsageFlags::ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_KHR;
     let mut skeletons = gpu.create_buffer((bytes + 8 * TREES) as u64, usage, MemoryLocation::CpuToGpu, "live skeletons")?;
     let mut trees = Vec::new();
     let mut at = 0;
@@ -106,9 +100,11 @@ pub fn run(gpu: &Gpu, sheet: Option<&str>) -> Result<()> {
             gpu.image_barrier(cb, image.raw, vk::ImageLayout::UNDEFINED, vk::ImageLayout::GENERAL, none, vk::AccessFlags2::NONE, all, vk::AccessFlags2::SHADER_WRITE);
         }
     })?;
-    let mut baker = Baker::new(gpu, SIDE, &looks, [&into[0], &into[1], &into[2]])?;
+    let mut baker = Baker::new(gpu, SIDE, &pictures, [&into[0], &into[1], &into[2]])?;
     let d = &gpu.device;
     let queries = unsafe { d.create_query_pool(&vk::QueryPoolCreateInfo::default().query_type(vk::QueryType::TIMESTAMP).query_count(2), None)? };
+
+    geometry(gpu, &grow, queries)?;
 
     println!("\n  height   trees   a tree   10,000 a second, per 60 fps frame   leaves");
     let toward = Vec3::new(0.35, 0.25, 0.9).normalize();
@@ -156,12 +152,114 @@ pub fn run(gpu: &Gpu, sheet: Option<&str>) -> Result<()> {
         d.destroy_query_pool(queries, None);
     }
     baker.destroy(gpu);
+    pictures.destroy(gpu);
     for image in &mut into {
         gpu.destroy_image(image);
     }
     for buffer in [&mut skeletons, &mut records, &mut bake_list] {
         gpu.destroy_buffer(buffer);
     }
+    Ok(())
+}
+
+/// How long the card takes to build real 3D trees, and how much memory they need.
+fn geometry(gpu: &Gpu, grow: &dyn Fn(usize, Detail) -> Result<Vec<(TreeRecord, Vec<u8>)>>, queries: vk::QueryPool) -> Result<()> {
+    const COUNT: usize = 48;
+    let d = &gpu.device;
+    let mut builder = Builder::new(gpu)?;
+    println!("\n  real 3D trees, {COUNT} at a time");
+    println!("  built for  what                     pieces          laid out      built      million a second        memory   compacted");
+    let fast = [(vk::BuildAccelerationStructureFlagsKHR::PREFER_FAST_TRACE, "tracing"), (vk::BuildAccelerationStructureFlagsKHR::PREFER_FAST_BUILD, "speed  ")];
+    let sizes_pool = unsafe {
+        let info = vk::QueryPoolCreateInfo::default().query_type(vk::QueryType::ACCELERATION_STRUCTURE_COMPACTED_SIZE_KHR).query_count(COUNT as u32);
+        d.create_query_pool(&info, None)?
+    };
+    for (leaf_step, columns, thinnest) in [(1, 3, 0.0), (1, 2, 0.005), (2, 2, 0.01), (4, 2, 0.02), (8, 2, 0.04), (16, 2, 0.08)] {
+        let grown = grow(COUNT, Detail { leaf_step, columns, thinnest })?;
+        let usage = vk::BufferUsageFlags::STORAGE_BUFFER | vk::BufferUsageFlags::ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_KHR;
+        let mut skeletons = gpu.create_buffer(grown.iter().map(|g| g.1.len() as u64 + 8).sum(), usage, MemoryLocation::CpuToGpu, "bench skeletons")?;
+        let mut trees = Vec::new();
+        let mut at = 0;
+        for (record, bytes) in &grown {
+            fill(&mut skeletons, at, bytes);
+            trees.push(record.at(skeletons.addr + at as u64));
+            at = (at + bytes.len()).next_multiple_of(8);
+        }
+        let mut list = gpu.create_buffer(std::mem::size_of_val(&trees[..]) as u64, usage, MemoryLocation::CpuToGpu, "bench records")?;
+        fill(&mut list, 0, bytemuck::cast_slice(&trees));
+        let records = list.addr;
+        for (part, (flag, name)) in [Part::Limbs, Part::Leaves].into_iter().flat_map(|p| fast.map(|f| (p, f))) {
+            builder.flags = flag | vk::BuildAccelerationStructureFlagsKHR::ALLOW_COMPACTION;
+            let align = |v: u64| v.next_multiple_of(256);
+            let sizes: Vec<_> = trees[..COUNT].iter().map(|t| builder.sizes(gpu, t, part)).collect();
+            let total = |f: &dyn Fn(usize) -> u64| (0..COUNT).map(|i| align(f(i))).sum::<u64>();
+            let memory = total(&|i| sizes[i].0);
+            let mut store = gpu.create_buffer(memory, vk::BufferUsageFlags::ACCELERATION_STRUCTURE_STORAGE_KHR, MemoryLocation::GpuOnly, "bench trees")?;
+            let mut scratch = gpu.create_buffer(total(&|i| sizes[i].1) + 256, vk::BufferUsageFlags::STORAGE_BUFFER, MemoryLocation::GpuOnly, "bench scratch")?;
+            let input = vk::BufferUsageFlags::STORAGE_BUFFER | vk::BufferUsageFlags::ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_KHR;
+            let mut corners = gpu.create_buffer(total(&|i| part.bytes(&trees[i])) + 256, input, MemoryLocation::GpuOnly, "bench corners")?;
+            let (mut at, mut work, mut corner) = (0, align(scratch.addr), corners.addr);
+            let mut jobs = Vec::new();
+            for (i, tree) in trees[..COUNT].iter().enumerate() {
+                let (into, _) = crate::accel::create_accel_in(gpu, store.raw, at, sizes[i].0, vk::AccelerationStructureTypeKHR::BOTTOM_LEVEL)?;
+                jobs.push(Job { number: i as u32, tree: *tree, part, corners: corner, scratch: work, into });
+                at += align(sizes[i].0);
+                work += align(sizes[i].1);
+                corner += align(part.bytes(tree));
+            }
+            let mut best = [f64::MAX; 2];
+            for _ in 0..8 {
+                let mut lay = [0u64; 2];
+                let mut build = [0u64; 2];
+                let all = vk::PipelineStageFlags2::ALL_COMMANDS;
+                let time = |cb, i| unsafe { d.cmd_write_timestamp2(cb, all, queries, i) };
+                for (which, t) in [(0, &mut lay), (1, &mut build)] {
+                    gpu.one_time(|cb| {
+                        unsafe { d.cmd_reset_query_pool(cb, queries, 0, 2) };
+                        time(cb, 0);
+                        if which == 0 {
+                            builder.record_cards(gpu, cb, records, &jobs);
+                        } else {
+                            builder.record_builds(gpu, cb, &jobs);
+                        }
+                        time(cb, 1);
+                    })?;
+                    unsafe { d.get_query_pool_results(queries, 0, t, vk::QueryResultFlags::TYPE_64 | vk::QueryResultFlags::WAIT)? };
+                }
+                for (best, t) in best.iter_mut().zip([lay, build]) {
+                    *best = best.min((t[1] - t[0]) as f64 * gpu.timestamp_period as f64 / 1e3 / COUNT as f64);
+                }
+            }
+            let mut compacted = vec![0u64; COUNT];
+            gpu.one_time(|cb| unsafe {
+                d.cmd_reset_query_pool(cb, sizes_pool, 0, COUNT as u32);
+                let built: Vec<_> = jobs.iter().map(|j| j.into).collect();
+                gpu.accel_fn.cmd_write_acceleration_structures_properties(cb, &built, vk::QueryType::ACCELERATION_STRUCTURE_COMPACTED_SIZE_KHR, sizes_pool, 0);
+            })?;
+            unsafe { d.get_query_pool_results(sizes_pool, 0, &mut compacted, vk::QueryResultFlags::TYPE_64 | vk::QueryResultFlags::WAIT)? };
+            let mean = |f: &dyn Fn(usize) -> u64| (0..COUNT).map(f).sum::<u64>() as f64 / COUNT as f64;
+            let pieces = mean(&|i| part.count(&trees[i]) as u64);
+            let what = match part {
+                Part::Limbs => "limbs".into(),
+                Part::Leaves => format!("{:.0} {} leaves", mean(&|i| trees[i].cards() as u64), if columns == 3 { "folded" } else { "flat" }),
+            };
+            println!(
+                "  {name}   {what:<22} {pieces:>8.0} {:>15.1} us {:>7.0} us {:>15.0} {:>13.2} MB {:>8.2} MB",
+                best[0], best[1], pieces / best[1],
+                mean(&|i| sizes[i].0) / 1048576.0, mean(&|i| compacted[i]) / 1048576.0
+            );
+            for job in jobs {
+                unsafe { gpu.accel_fn.destroy_acceleration_structure(job.into, None) };
+            }
+            for b in [&mut store, &mut scratch, &mut corners] {
+                gpu.destroy_buffer(b);
+            }
+        }
+        gpu.destroy_buffer(&mut skeletons);
+        gpu.destroy_buffer(&mut list);
+    }
+    unsafe { d.destroy_query_pool(sizes_pool, None) };
+    builder.destroy(gpu);
     Ok(())
 }
 

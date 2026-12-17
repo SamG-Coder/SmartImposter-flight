@@ -41,28 +41,38 @@ struct TgFoliage {
     float box_max[3];
     float pad1;
 };
-// The middle line of a limb. `look` packs the radius (16-bit float), how open it lies (8 bits), how young its bark
-// is (7 bits), and whether it is the last of its limb.
-struct LivePoint {
+// A point on the middle line of a limb.
+struct TgPoint {
     vec3 at;
-    uint look;
+    float radius;
+};
+struct TgLimb {
+    uint first_point, point_count, level;
+    float young, phase, loops, open_foot, open_end;
+    float len, tile_height;
 };
 
-layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Points { LivePoint v[]; };
+layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Points { TgPoint v[]; };
+layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Limbs { TgLimb v[]; };
 layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Sprays { TgSpray v[]; };
 layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Slots { uint v[]; };
 layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Leaves { TgLeaf v[]; };
 
 struct LiveTree {
     Points points;
+    Slots spots;   // for every point its limb (upper half) and how far along it, 65535 at the end
+    Limbs limbs;
+    Slots pieces;  // for every piece of a limb the point where it begins
     Sprays sprays;
-    Slots slots;  // for every leaf its spray (upper half) and its number there
+    Slots slots;  // for every leaf its spray (16 bits), its quarter of the picture (2) and its number there (14)
     Leaves leaves;
-    uint point_count, spray_leaves, leaf_count, look;
-    vec3 bark;
-    float bark_scale;
-    vec3 young;
-    float pad;
+    uint point_count, piece_count, spray_leaves, leaf_count;
+    vec3 young;        // the colour of young bark, as a factor
+    float transition;  // from this share of the height on all bark is young
+    uint look;         // its pictures
+    float leaf_scale;  // leaves are larger where they stand for several
+    uint columns;      // corners across a leaf
+    uint pad;
     TgFoliage foliage;
 };
 layout(buffer_reference, scalar, buffer_reference_align = 8) readonly buffer Trees { LiveTree v[]; };
@@ -114,4 +124,12 @@ void place(LiveBake b, vec3 at) {
     gl_ClipDistance[3] = 1.0 + uv.y;
 }
 #endif
+
+// The factor for the picture of bark: `t` along the limb, `y` up the tree.
+vec3 barkTint(LiveTree t, TgLimb limb, float along, float y) {
+    float upper = t.transition < 1.0 ? smoothstep(t.transition - 0.052, t.transition + 0.074, y / t.foliage.height) : 0.0;
+    float end = limb.young, foot = limb.level == 4u ? 0.0 : end * float(limb.level) / float(limb.level + 1u);
+    float youth = max(upper, limb.level == 4u ? 0.0 : mix(foot, end, along));
+    return 1.0 + (t.young - 1.0) * youth * (upper > 0.001 ? 1.0 : 0.38);
+}
 #endif

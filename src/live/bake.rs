@@ -2,7 +2,8 @@
 //! Nothing in between is ever stored: the vertex shaders work out every leaf and every piece of a limb where they
 //! draw it.
 
-use super::treegen::{Foliage, Grown, Picture};
+use super::pictures::Pictures;
+use super::treegen::{Foliage, Grown, Leaf, Limb};
 use crate::gpu::{color_range, Buffer, Gpu, Image};
 use anyhow::{Context, Result};
 use ash::vk;
@@ -22,31 +23,44 @@ macro_rules! spv {
     };
 }
 
-/// `LivePoint` in live.glsl.
-#[repr(C)]
-#[derive(Clone, Copy, Pod, Zeroable)]
-struct PackedPoint {
-    at: [f32; 3],
-    look: u32,
-}
-
 /// `LiveTree` in live.glsl.
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 pub struct TreeRecord {
     pub points: u64,
+    pub spots: u64,
+    pub limbs: u64,
+    pub pieces: u64,
     pub sprays: u64,
     pub slots: u64,
     pub leaves: u64,
     pub point_count: u32,
+    pub piece_count: u32,
+    /// Leaves that stand in sprays, then those that do not.
     pub spray_leaves: u32,
     pub leaf_count: u32,
-    pub look: u32,
-    pub bark: [f32; 3],
-    pub bark_scale: f32,
     pub young: [f32; 3],
-    pub pad: f32,
+    pub transition: f32,
+    pub look: u32,
+    pub leaf_scale: f32,
+    pub columns: u32,
+    pub pad: u32,
     pub foliage: Foliage,
+}
+
+/// How much of a tree is handed over.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Detail {
+    /// Only every so many leaves stand, and those are larger for it.
+    pub leaf_step: u32,
+    /// Corners across a leaf: 3 fold in the middle, 2 are flat.
+    pub columns: u32,
+    /// Limbs whose foot is thinner than this (m) are left out.
+    pub thinnest: f32,
+}
+
+impl Detail {
+    pub const FULL: Self = Self { leaf_step: 1, columns: 3, thinnest: 0.0 };
 }
 
 /// `LiveBake` in live.glsl.
@@ -86,51 +100,97 @@ struct ResolvePush {
     fine: i32,
 }
 
-fn half(v: f32) -> u32 {
-    // radii are 0.1 mm to 10 m: neither too small nor too large for 16 bits
-    let bits = v.max(6.2e-5).to_bits();
-    (((bits >> 23) as i32 - 112).clamp(1, 30) as u32) << 10 | (bits >> 13) & 0x3FF
+/// The leaves that stand at this detail: those in sprays, then the others.
+fn standing(grown: &Grown, detail: Detail) -> (usize, usize) {
+    let sprays: u32 = grown.sprays.iter().map(|s| s.leaf_count).sum();
+    (sprays.div_ceil(detail.leaf_step) as usize, (grown.leaves.len() as u32).div_ceil(detail.leaf_step) as usize)
 }
 
-/// A skeleton as the shaders read it, in one piece. Returns its bytes and a record whose addresses count from the
-/// start of them.
-pub fn pack(grown: &Grown, look: u32, bark_scale: f32, bytes: &mut Vec<u8>) -> TreeRecord {
-    bytes.clear();
-    for limb in grown.limbs {
-        assert_eq!(limb.first_point as usize * 16, bytes.len(), "sprays name points by their place in the skeleton");
-        let points = &grown.points[limb.first_point as usize..(limb.first_point + limb.point_count) as usize];
-        let last = points.len() - 1;
-        for (i, p) in points.iter().enumerate() {
-            let t = i as f32 / last as f32;
-            let open = limb.open[0] + (limb.open[1] - limb.open[0]) * t;
-            let young = if limb.level == 4 { 0.0 } else { limb.young * t };
-            let look = half(p.radius) | ((open * 255.0) as u32) << 16 | ((young * 127.0) as u32) << 24 | ((i == last) as u32) << 31;
-            bytes.extend_from_slice(bytemuck::bytes_of(&PackedPoint { at: p.at, look }));
+fn is_seen(limb: &Limb, grown: &Grown, detail: Detail) -> bool {
+    grown.points[limb.first_point as usize].radius >= detail.thinnest
+}
+
+/// How many bytes `pack` will write.
+pub fn packed_size(grown: &Grown, detail: Detail) -> usize {
+    let (sprays, others) = standing(grown, detail);
+    let pieces: usize = grown.limbs.iter().filter(|l| is_seen(l, grown, detail)).map(|l| l.point_count as usize - 1).sum();
+    std::mem::size_of_val(grown.points)
+        + grown.points.len() * 4
+        + std::mem::size_of_val(grown.limbs)
+        + pieces * 4
+        + std::mem::size_of_val(grown.sprays)
+        + sprays * 4
+        + others * std::mem::size_of::<Leaf>()
+}
+
+/// Writes a skeleton as the shaders read it. `to` may be memory of the graphics card: it is only written, from front to
+/// back. Returns a record whose addresses count from the start of `to`.
+pub fn pack(grown: &Grown, look: u32, detail: Detail, to: &mut [u8]) -> TreeRecord {
+    let mut at = 0;
+    let mut put = |bytes: &[u8]| {
+        to[at..at + bytes.len()].copy_from_slice(bytes);
+        at += bytes.len();
+        at as u64
+    };
+    let mut line: Vec<u32> = Vec::with_capacity(4096);
+    let spots = put(bytemuck::cast_slice(grown.points));
+    for (i, limb) in grown.limbs.iter().enumerate() {
+        let points = &grown.points[limb.first_point as usize..][..limb.point_count as usize];
+        let mut length = 0.0;
+        for (k, p) in points.iter().enumerate() {
+            if k > 0 {
+                length += Vec3::from(p.at).distance(points[k - 1].at.into());
+            }
+            let share = if k + 1 == points.len() { 65535 } else { (length / limb.length.max(1e-6) * 65535.0).min(65535.0) as u32 };
+            line.push((i as u32) << 16 | share);
         }
     }
-    let sprays = bytes.len() as u64;
-    bytes.extend_from_slice(bytemuck::cast_slice(grown.sprays));
-    let slots = bytes.len() as u64;
-    let mut spray_leaves = 0;
-    for (i, s) in grown.sprays.iter().enumerate() {
-        bytes.extend((0..s.leaf_count).flat_map(|leaf| ((i as u32) << 16 | leaf).to_le_bytes()));
-        spray_leaves += s.leaf_count;
+    assert_eq!(line.len(), grown.points.len(), "every point belongs to one limb, in order");
+    let limbs = put(bytemuck::cast_slice(&line));
+    let pieces = put(bytemuck::cast_slice(grown.limbs));
+    line.clear();
+    for limb in grown.limbs.iter().filter(|l| is_seen(l, grown, detail)) {
+        line.extend(limb.first_point..limb.first_point + limb.point_count - 1);
     }
-    let leaves = bytes.len() as u64;
-    bytes.extend_from_slice(bytemuck::cast_slice(grown.leaves));
+    let piece_count = line.len() as u32;
+    let sprays = put(bytemuck::cast_slice(&line));
+    let slots = put(bytemuck::cast_slice(grown.sprays));
+    line.clear();
+    // Every so many leaves, counted through all sprays: fewer are always some of those that stood before.
+    let mut skip = 0;
+    for (i, spray) in grown.sprays.iter().enumerate() {
+        let mut leaf = skip;
+        while leaf < spray.leaf_count {
+            line.push((i as u32) << 16 | leaf);
+            leaf += detail.leaf_step;
+        }
+        skip = leaf - spray.leaf_count;
+    }
+    let spray_leaves = line.len() as u32;
+    let leaves = put(bytemuck::cast_slice(&line));
+    let mut leaf_count = 0;
+    for leaf in grown.leaves.iter().step_by(detail.leaf_step as usize) {
+        put(bytemuck::bytes_of(leaf));
+        leaf_count += 1;
+    }
     TreeRecord {
         points: 0,
+        spots,
+        limbs,
+        pieces,
         sprays,
         slots,
         leaves,
-        point_count: (sprays / 16) as u32,
+        point_count: grown.points.len() as u32,
+        piece_count,
         spray_leaves,
-        leaf_count: grown.leaves.len() as u32,
+        leaf_count,
+        young: grown.bark.young,
+        transition: grown.bark.transition,
         look,
-        bark: [1.0; 3],
-        bark_scale: 1.0 / bark_scale.max(0.1),
-        young: [1.0; 3],
-        pad: 0.0,
+        leaf_scale: (detail.leaf_step as f32).sqrt(),
+        columns: detail.columns,
+        pad: 0,
         foliage: grown.foliage,
     }
 }
@@ -138,11 +198,14 @@ pub fn pack(grown: &Grown, look: u32, bark_scale: f32, bytes: &mut Vec<u8>) -> T
 impl TreeRecord {
     /// Makes the addresses count from where the skeleton has been put.
     pub fn at(mut self, address: u64) -> Self {
-        self.points += address;
-        self.sprays += address;
-        self.slots += address;
-        self.leaves += address;
+        for place in [&mut self.points, &mut self.spots, &mut self.limbs, &mut self.pieces, &mut self.sprays, &mut self.slots, &mut self.leaves] {
+            *place += address;
+        }
         self
+    }
+    /// All leaves that stand.
+    pub fn cards(&self) -> u32 {
+        self.spray_leaves + self.leaf_count
     }
     pub fn centre(&self) -> Vec3 {
         (Vec3::from(self.foliage.box_min) + Vec3::from(self.foliage.box_max)) * 0.5
@@ -205,12 +268,11 @@ pub struct Baker {
     limbs: vk::Pipeline,
     leaves: vk::Pipeline,
     resolve: vk::Pipeline,
-    pictures: [Image; 2],
 }
 
 impl Baker {
-    /// `looks`: bark and leaves of every species that will be drawn, all of one size.
-    pub fn new(gpu: &Gpu, side: u32, looks: &[[Picture; 2]], into: [&Image; 3]) -> Result<Self> {
+    /// `into`: colour, normal, and depth with coverage of the finished pictures.
+    pub fn new(gpu: &Gpu, side: u32, pictures: &Pictures, into: [&Image; 3]) -> Result<Self> {
         let d = &gpu.device;
         let attachment = |usage| usage | vk::ImageUsageFlags::SAMPLED;
         let scratch = [
@@ -218,7 +280,6 @@ impl Baker {
             gpu.create_image(side, side, 1, NORMAL, attachment(vk::ImageUsageFlags::COLOR_ATTACHMENT), "live scratch normal")?,
             create_depth(gpu, side)?,
         ];
-        let pictures = [upload_pictures(gpu, looks, 0)?, upload_pictures(gpu, looks, 1)?];
         unsafe {
             let sampler = |repeat: bool| {
                 d.create_sampler(
@@ -252,8 +313,8 @@ impl Baker {
             let set = d.allocate_descriptor_sets(&vk::DescriptorSetAllocateInfo::default().descriptor_pool(pool).set_layouts(&set_layout))?[0];
             let read = vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL;
             let views = [
-                (sampler[0], pictures[0].view, read),
-                (sampler[1], pictures[1].view, read),
+                (sampler[0], pictures.images[0].view, read),
+                (sampler[1], pictures.images[2].view, read),
                 (sampler[1], scratch[0].view, read),
                 (sampler[1], scratch[1].view, read),
                 (sampler[1], scratch[2].view, read),
@@ -284,7 +345,7 @@ impl Baker {
                 .map_err(|e| e.1)
                 .context("the pipeline that finishes living trees")?[0];
             d.destroy_shader_module(module, None);
-            Ok(Self { scratch, side, sampler, pool, set, layout, resolve_layout, limbs, leaves, resolve, pictures })
+            Ok(Self { scratch, side, sampler, pool, set, layout, resolve_layout, limbs, leaves, resolve })
         }
     }
 
@@ -353,7 +414,7 @@ impl Baker {
                 for (i, (bake, tree, _)) in jobs.iter().enumerate() {
                     let push = DrawPush { trees, bakes, bake: i as u32, pad: 0 };
                     d.cmd_push_constants(cb, self.layout, vk::ShaderStageFlags::VERTEX | vk::ShaderStageFlags::FRAGMENT, 0, bytemuck::bytes_of(&push));
-                    let count = if pipeline == self.limbs { tree.point_count } else { (tree.spray_leaves + tree.leaf_count) / bake.leaf_step };
+                    let count = if pipeline == self.limbs { tree.piece_count } else { tree.cards() / bake.leaf_step };
                     d.cmd_draw(cb, 4, count, 0, 0);
                 }
             }
@@ -389,7 +450,7 @@ impl Baker {
                 d.destroy_sampler(s, None);
             }
         }
-        for image in self.scratch.iter_mut().chain(&mut self.pictures) {
+        for image in &mut self.scratch {
             gpu.destroy_image(image);
         }
     }
@@ -438,61 +499,8 @@ pub fn create_array(gpu: &Gpu, side: u32, mips: u32, layers: u32, format: vk::Fo
     }
 }
 
-/// Bark (0) or leaves (1) of all species as the layers of one image. Leaves come with smaller copies that keep thin
-/// needles, bark gets plain ones.
-fn upload_pictures(gpu: &Gpu, looks: &[[Picture; 2]], which: usize) -> Result<Image> {
-    let side = looks[0][which].size;
-    let mips = 32 - side.leading_zeros();
-    let layers = looks.len() as u32;
-    let usage = vk::ImageUsageFlags::SAMPLED | vk::ImageUsageFlags::TRANSFER_DST;
-    let image = create_array(gpu, side, mips, layers, vk::Format::R8G8B8A8_SRGB, usage, "live pictures")?;
-    let mut bytes = Vec::new();
-    let mut copies = Vec::new();
-    for (layer, look) in looks.iter().enumerate() {
-        let mut level = Vec::new();
-        for mip in 0..mips {
-            let n = (side >> mip).max(1) as usize;
-            level = match look[which].levels.get(mip as usize) {
-                Some(own) => own.clone(),
-                None => halve(&level, n * 2),
-            };
-            copies.push(vk::BufferImageCopy {
-                buffer_offset: bytes.len() as u64,
-                image_subresource: vk::ImageSubresourceLayers { aspect_mask: vk::ImageAspectFlags::COLOR, mip_level: mip, base_array_layer: layer as u32, layer_count: 1 },
-                image_extent: vk::Extent3D { width: n as u32, height: n as u32, depth: 1 },
-                ..Default::default()
-            });
-            bytes.extend_from_slice(&level);
-        }
-    }
-    let mut staging = gpu.create_buffer(bytes.len() as u64, vk::BufferUsageFlags::TRANSFER_SRC, MemoryLocation::CpuToGpu, "live pictures staging")?;
-    staging.mapped()[..bytes.len()].copy_from_slice(&bytes);
-    let range = vk::ImageSubresourceRange { aspect_mask: vk::ImageAspectFlags::COLOR, base_mip_level: 0, level_count: mips, base_array_layer: 0, layer_count: layers };
-    gpu.one_time(|cb| unsafe {
-        let turn = |old, new, from, to| {
-            let b = [vk::ImageMemoryBarrier2::default()
-                .src_stage_mask(vk::PipelineStageFlags2::ALL_COMMANDS)
-                .src_access_mask(from)
-                .dst_stage_mask(vk::PipelineStageFlags2::ALL_COMMANDS)
-                .dst_access_mask(to)
-                .old_layout(old)
-                .new_layout(new)
-                .src_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
-                .dst_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
-                .image(image.raw)
-                .subresource_range(range)];
-            gpu.device.cmd_pipeline_barrier2(cb, &vk::DependencyInfo::default().image_memory_barriers(&b));
-        };
-        turn(vk::ImageLayout::UNDEFINED, vk::ImageLayout::TRANSFER_DST_OPTIMAL, vk::AccessFlags2::NONE, vk::AccessFlags2::TRANSFER_WRITE);
-        gpu.device.cmd_copy_buffer_to_image(cb, staging.raw, image.raw, vk::ImageLayout::TRANSFER_DST_OPTIMAL, &copies);
-        turn(vk::ImageLayout::TRANSFER_DST_OPTIMAL, vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL, vk::AccessFlags2::TRANSFER_WRITE, vk::AccessFlags2::SHADER_READ);
-    })?;
-    gpu.destroy_buffer(&mut staging);
-    Ok(image)
-}
-
 /// Half as wide, by averaging. `n` is the width before.
-fn halve(texels: &[u8], n: usize) -> Vec<u8> {
+pub fn halve(texels: &[u8], n: usize) -> Vec<u8> {
     let half = n / 2;
     let mut out = Vec::with_capacity(half * half * 4);
     for y in 0..half {

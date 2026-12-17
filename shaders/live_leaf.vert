@@ -23,7 +23,7 @@ void main() {
     look = t.look;
     if (n < t.spray_leaves) {
         uint slot = t.slots.v[n];
-        TgPlacedLeaf leaf = tgLeaf(t.foliage, t.sprays.v[slot >> 16], slot & 0xFFFFu);
+        TgPlacedLeaf leaf = tgLeaf(t.foliage, t.sprays.v[slot >> 16], slot & 0x3FFFu);
         leaf.size *= b.leaf_scale;
         at = tgCorner(t.foliage, leaf, x, y);
         normal = leaf.normal + leaf.side * (x * 0.41);

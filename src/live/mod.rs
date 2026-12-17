@@ -1,8 +1,18 @@
 //! The living forest: trees that TreeGen grows while the camera flies towards them. The processor only works out where
-//! their limbs run. Bark and leaves are made by the graphics card, which bakes them into small pictures, one towards
-//! the camera and one towards the sun, for the impostors that rays meet.
+//! their limbs run. Bark and leaves are made by the graphics card, as real geometry close by, and as small pictures far
+//! away.
 
 pub mod bake;
 pub mod bench;
 pub mod check;
+pub mod forest;
+pub mod geometry;
+pub mod land;
+pub mod nv;
+pub mod pictures;
+pub mod pool;
 pub mod treegen;
+
+/// Hit records of the shader binding table (renderer.rs create_rt_pipeline_with).
+pub const HIT_LIMB: u32 = 5;
+pub const HIT_LEAF: u32 = 6;

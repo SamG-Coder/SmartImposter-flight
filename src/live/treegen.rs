@@ -21,6 +21,15 @@ pub struct Limb {
     pub phase: f32,
     pub loops: f32,
     pub open: [f32; 2],
+    pub length: f32,
+    pub tile_height: f32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+pub struct Bark {
+    pub young: [f32; 3],
+    pub transition: f32,
 }
 
 #[repr(C)]
@@ -100,6 +109,7 @@ struct SkeletonData {
     sprays: *const Spray,
     leaves: *const Leaf,
     foliage: Foliage,
+    bark: Bark,
 }
 
 #[repr(C)]
@@ -204,6 +214,7 @@ pub struct Grown<'a> {
     pub sprays: &'a [Spray],
     pub leaves: &'a [Leaf],
     pub foliage: Foliage,
+    pub bark: Bark,
 }
 
 /// Grows one tree after the other in the same memory.
@@ -229,6 +240,7 @@ impl Grower {
             sprays: list(d.sprays, d.spray_count),
             leaves: list(d.leaves, d.leaf_count),
             foliage: d.foliage,
+            bark: d.bark,
         })
     }
 }
@@ -263,24 +275,33 @@ pub struct Picture {
     pub levels: Vec<Vec<u8>>,
 }
 
-/// Bark and leaves of a species, in sRGB.
-pub fn paint(recipe: &Recipe) -> Result<[Picture; 2]> {
+/// The pictures of bark or leaves: colour in sRGB, normals, and occlusion, roughness, metal and height.
+pub struct Look {
+    pub colour: Picture,
+    pub normal: Picture,
+    pub orm: Picture,
+}
+
+/// Bark and leaves of a species.
+pub fn paint(recipe: &Recipe) -> Result<[Look; 2]> {
     let mut plant = std::ptr::null_mut();
     check(unsafe { tg_paint_tree(recipe.0, &mut plant) })?;
-    let picture = |number: u32| -> Result<Picture> {
-        let mut part: RawPart = unsafe { std::mem::zeroed() };
-        part.size = std::mem::size_of::<RawPart>() as u32;
-        check(unsafe { tg_plant_part(plant, number, &mut part) })?;
-        let image = part.colour;
+    let picture = |image: RawImage| {
         let (mut levels, mut at) = (Vec::new(), image.texels);
         for level in 0..=image.levels {
             let bytes = ((image.width >> level).max(1) as usize).pow(2) * 4;
             levels.push(unsafe { std::slice::from_raw_parts(at, bytes) }.to_vec());
             at = unsafe { at.add(bytes) };
         }
-        Ok(Picture { size: image.width, levels })
+        Picture { size: image.width, levels }
     };
-    let pictures = picture(0).and_then(|bark| Ok([bark, picture(1)?]));
+    let look = |number: u32| -> Result<Look> {
+        let mut part: RawPart = unsafe { std::mem::zeroed() };
+        part.size = std::mem::size_of::<RawPart>() as u32;
+        check(unsafe { tg_plant_part(plant, number, &mut part) })?;
+        Ok(Look { colour: picture(part.colour), normal: picture(part.normal), orm: picture(part.orm) })
+    };
+    let looks = look(0).and_then(|bark| Ok([bark, look(1)?]));
     unsafe { tg_plant_destroy(plant) };
-    pictures
+    looks
 }

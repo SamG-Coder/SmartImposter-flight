@@ -88,6 +88,8 @@ struct Args {
     gallery: bool,
     /// `--live-bench`: measure how fast living trees grow and bake (live/bench.rs), then leave
     live_bench: bool,
+    /// `--live`: trees that grow ahead of the camera take the place of the scanned ones (live/forest.rs)
+    live: Option<live::forest::Settings>,
     /// `--live-check`: do the shaders place leaves as TreeGen does (live/check.rs)? Then leave
     live_check: bool,
     /// `--park`: hills of lawn with groves and single trees (world.rs World::park), walked
@@ -190,6 +192,7 @@ fn parse_args() -> Args {
         vsync: false,
         gallery: false,
         live_bench: false,
+        live: None,
         live_check: false,
         park: false,
         walk: None,
@@ -428,6 +431,13 @@ fn parse_args() -> Args {
                 a.live_check = true;
                 i -= 1;
             }
+            "--live" => {
+                a.live.get_or_insert_with(Default::default);
+                i -= 1;
+            }
+            "--live-reach" => a.live.get_or_insert_with(Default::default).reach = next.parse().unwrap_or(700.0),
+            "--live-leaf" => a.live.get_or_insert_with(Default::default).leaf_pixels = next.parse().unwrap_or(1.5),
+            "--live-pictures" => a.live.get_or_insert_with(Default::default).picture_size = next.parse().unwrap_or(512),
             "--live-bench" => {
                 a.live_bench = true;
                 i -= 1;
@@ -815,7 +825,7 @@ impl App {
         if park {
             world::set_park();
         }
-        let world = if a.globe {
+        let mut world = if a.globe {
             world::World::empty()
         } else if a.gallery {
             world::World::gallery(&pack.trees, &cat)
@@ -824,6 +834,10 @@ impl App {
         } else {
             world::World::generate(&pack.trees, &cat, a.radius)
         };
+        if a.live.is_some() {
+            // (the undergrowth, rocks and grass stay)
+            world.trees.retain(|t| cat.variants[t.variant as usize].kind != catalog::Kind::Tree);
+        }
         println!("World: {} trees, terrain {} tris ({:.2}s)", world.trees.len(), world.terrain.tri_count(), t.elapsed().as_secs_f32());
         // Walking (not on the globe; a capture run keeps the camera it was given unless asked)
         let walk_on = a.walk.unwrap_or(park && a.shot.is_none() && a.bench_move == 0.0 && !a.fly);
@@ -851,6 +865,9 @@ impl App {
             aircraft,
         )?;
         let mut r = r;
+        if let Some(settings) = a.live.clone() {
+            r.plant_living(settings)?;
+        }
         if let (Some([x, z, heading]), false) = (a.rider, a.globe) {
             // The rider on the slope: his board lies on the ground, so he stands along its normal
             // (from the heights 0.8 m either way), turned to his heading (degrees, as the

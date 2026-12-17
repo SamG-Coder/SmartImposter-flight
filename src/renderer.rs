@@ -731,6 +731,9 @@ pub struct FrameStats {
 
 pub struct Renderer {
     pub gpu: Gpu,
+    /// Trees that grow ahead of the camera (live/forest.rs), and how many instances come before them.
+    pub live: Option<crate::live::forest::Forest>,
+    fixed_insts: usize,
     swap: Swapchain,
     vsync: bool,
     out_img: Image,
@@ -1000,10 +1003,15 @@ fn create_rt_pipeline(gpu: &Gpu, layout: vk::PipelineLayout, rgen: &[u8], prof: 
 /// `march`: impostor.rint as committed (0), or a diagnostic variant: the order-free march (1), and
 /// that in 8 (2) or 16 (3) times the steps (references).
 fn create_rt_pipeline_with(gpu: &Gpu, layout: vk::PipelineLayout, rgen: &[u8], prof: u32, march: u8) -> Result<RtPipeline> {
+    create_rt_pipeline_for(gpu, layout, rgen, prof, march, false)
+}
+
+/// `live`: with the hit shaders of living trees (live/).
+fn create_rt_pipeline_for(gpu: &Gpu, layout: vk::PipelineLayout, rgen: &[u8], prof: u32, march: u8, live: bool) -> Result<RtPipeline> {
     // (prof: the SI_PROF_CLOCK variants of the hit shaders, shaders/prof.glsl)
     // (bits: 2 the intersection, 4 the any-hit, 8 the closest-hit shaders)
     let pick = |bit: u32, plain: &[u8], counted: &'static [u8]| if prof & bit != 0 { counted.to_vec() } else { plain.to_vec() };
-    let modules = [
+    let mut modules = vec![
         gpu.shader_module(rgen)?,
         gpu.shader_module(spv!("miss.rmiss"))?,
         gpu.shader_module(spv!("shadow.rmiss"))?,
@@ -1021,7 +1029,7 @@ fn create_rt_pipeline_with(gpu: &Gpu, layout: vk::PipelineLayout, rgen: &[u8], p
         gpu.shader_module(spv!("aircraft.rchit"))?,
         gpu.shader_module(spv!("aircraft.rahit"))?,
     ];
-    let kinds = [
+    let mut kinds = vec![
         vk::ShaderStageFlags::RAYGEN_KHR,
         vk::ShaderStageFlags::MISS_KHR,
         vk::ShaderStageFlags::MISS_KHR,
@@ -1033,6 +1041,12 @@ fn create_rt_pipeline_with(gpu: &Gpu, layout: vk::PipelineLayout, rgen: &[u8], p
         vk::ShaderStageFlags::CLOSEST_HIT_KHR,
         vk::ShaderStageFlags::ANY_HIT_KHR,
     ];
+    if live {
+        modules.push(gpu.shader_module(spv!("live_limb.rchit"))?);
+        modules.push(gpu.shader_module(spv!("live_leaf.rchit"))?);
+        modules.push(gpu.shader_module(spv!("live_leaf.rahit"))?);
+        kinds.extend([vk::ShaderStageFlags::CLOSEST_HIT_KHR, vk::ShaderStageFlags::CLOSEST_HIT_KHR, vk::ShaderStageFlags::ANY_HIT_KHR]);
+    }
     let stages: Vec<_> = modules
         .iter()
         .zip(kinds)
@@ -1050,7 +1064,7 @@ fn create_rt_pipeline_with(gpu: &Gpu, layout: vk::PipelineLayout, rgen: &[u8], p
     // Hit records (instance SBT offset): 0 opaque triangles, 1 impostor AABBs,
     // 2 triangles of trees inside the mesh <-> impostor band (any-hit dissolve), 3 globe terrain,
     // 4 the aircraft (its glass is seen through by the any-hit).
-    let groups = [
+    let mut groups = vec![
         group(vk::RayTracingShaderGroupTypeKHR::GENERAL, 0, u, u, u),
         group(vk::RayTracingShaderGroupTypeKHR::GENERAL, 1, u, u, u),
         group(vk::RayTracingShaderGroupTypeKHR::GENERAL, 2, u, u, u),
@@ -1060,11 +1074,20 @@ fn create_rt_pipeline_with(gpu: &Gpu, layout: vk::PipelineLayout, rgen: &[u8], p
         group(vk::RayTracingShaderGroupTypeKHR::TRIANGLES_HIT_GROUP, u, 7, u, u),
         group(vk::RayTracingShaderGroupTypeKHR::TRIANGLES_HIT_GROUP, u, 8, 9, u),
     ];
-    let info = vk::RayTracingPipelineCreateInfoKHR::default()
+    if live {
+        // 5 the limbs of living trees, 6 their leaves (live::HIT_LIMB, HIT_LEAF)
+        groups.push(group(vk::RayTracingShaderGroupTypeKHR::TRIANGLES_HIT_GROUP, u, 10, u, u));
+        groups.push(group(vk::RayTracingShaderGroupTypeKHR::TRIANGLES_HIT_GROUP, u, 11, 12, u));
+    }
+    let mut flags = vk::PipelineCreateFlags2CreateInfoKHR::default().flags(vk::PipelineCreateFlags2KHR::from_raw(crate::live::nv::PIPELINE_ALLOW_ROUND_LIMBS));
+    let mut info = vk::RayTracingPipelineCreateInfoKHR::default()
         .stages(&stages)
         .groups(&groups)
         .max_pipeline_ray_recursion_depth(1)
         .layout(layout);
+    if live {
+        info = info.push_next(&mut flags);
+    }
     let pipe = unsafe {
         gpu.rt_fn
             .create_ray_tracing_pipelines(vk::DeferredOperationKHR::null(), vk::PipelineCache::null(), &[info], None)
@@ -1080,16 +1103,16 @@ fn create_rt_pipeline_with(gpu: &Gpu, layout: vk::PipelineLayout, rgen: &[u8], p
     let ba = gpu.rt.base_alignment as u64;
     let off_miss = align_up(stride, ba);
     let off_hit = align_up(off_miss + 2 * stride, ba);
-    let total = off_hit + 5 * stride;
-    let handles = unsafe { gpu.rt_fn.get_ray_tracing_shader_group_handles(pipe, 0, 8, 8 * hs as usize)? };
+    let hits = groups.len() as u64 - 3;
+    let total = off_hit + hits * stride;
+    let handles = unsafe { gpu.rt_fn.get_ray_tracing_shader_group_handles(pipe, 0, groups.len() as u32, groups.len() * hs as usize)? };
     let mut sbt = gpu.create_buffer(total + ba, vk::BufferUsageFlags::SHADER_BINDING_TABLE_KHR, MemoryLocation::CpuToGpu, "sbt")?;
     let base = align_up(sbt.addr, ba);
     let shift = (base - sbt.addr) as usize;
     {
         let m = sbt.mapped();
-        for (group, off) in
-            [(0usize, 0u64), (1, off_miss), (2, off_miss + stride), (3, off_hit), (4, off_hit + stride), (5, off_hit + 2 * stride), (6, off_hit + 3 * stride), (7, off_hit + 4 * stride)]
-        {
+        let records = [(0usize, 0u64), (1, off_miss), (2, off_miss + stride)].into_iter().chain((0..hits).map(|k| (3 + k as usize, off_hit + k * stride)));
+        for (group, off) in records {
             let dst = shift + off as usize;
             m[dst..dst + hs as usize].copy_from_slice(&handles[group * hs as usize..(group + 1) * hs as usize]);
         }
@@ -1099,7 +1122,7 @@ fn create_rt_pipeline_with(gpu: &Gpu, layout: vk::PipelineLayout, rgen: &[u8], p
         pipe,
         rgen: region(0, stride),
         miss: region(off_miss, 2 * stride),
-        hit: region(off_hit, 5 * stride),
+        hit: region(off_hit, hits * stride),
         _sbt: sbt,
     })
 }
@@ -1556,6 +1579,9 @@ impl Renderer {
             b(40, vk::DescriptorType::STORAGE_BUFFER, 1, rt_all),
             // the sky dome (skydome.glsl)
             b(41, vk::DescriptorType::COMBINED_IMAGE_SAMPLER, 1, rt_all),
+            // living trees (live/): their pictures, their records
+            b(42, vk::DescriptorType::COMBINED_IMAGE_SAMPLER, 4, rt_all),
+            b(43, vk::DescriptorType::STORAGE_BUFFER, 1, rt_all),
         ];
         let set_layout = unsafe {
             gpu.device.create_descriptor_set_layout(&vk::DescriptorSetLayoutCreateInfo::default().bindings(&bindings), None)?
@@ -1618,10 +1644,10 @@ impl Renderer {
             vk::DescriptorPoolSize { ty: vk::DescriptorType::ACCELERATION_STRUCTURE_KHR, descriptor_count: 2 },
             vk::DescriptorPoolSize { ty: vk::DescriptorType::STORAGE_IMAGE, descriptor_count: 72 },
             vk::DescriptorPoolSize { ty: vk::DescriptorType::UNIFORM_BUFFER, descriptor_count: 16 },
-            vk::DescriptorPoolSize { ty: vk::DescriptorType::STORAGE_BUFFER, descriptor_count: 30 },
+            vk::DescriptorPoolSize { ty: vk::DescriptorType::STORAGE_BUFFER, descriptor_count: 32 },
             vk::DescriptorPoolSize {
                 ty: vk::DescriptorType::COMBINED_IMAGE_SAMPLER,
-                descriptor_count: 2 * (4 * nvar + (crate::textures::SPECIES_SLOTS * MAX_SPECIES) as u32 + MAX_GROUND_TEX as u32 + 1 + OCEAN_TEX as u32 + 2 + 3 + 1) + 24,
+                descriptor_count: 2 * (4 * nvar + (crate::textures::SPECIES_SLOTS * MAX_SPECIES) as u32 + MAX_GROUND_TEX as u32 + 1 + OCEAN_TEX as u32 + 2 + 3 + 1 + 4) + 24,
             },
         ];
         let desc_pool = unsafe {
@@ -1790,6 +1816,8 @@ impl Renderer {
         let grid = PlantGrid::new(&world);
 
         let mut r = Renderer {
+            live: None,
+            fixed_insts: 0,
             gpu,
             swap,
             vsync,
@@ -2028,6 +2056,17 @@ impl Renderer {
         Ok(r)
     }
 
+    /// Lets trees grow ahead of the camera from now on.
+    pub fn plant_living(&mut self, settings: crate::live::forest::Settings) -> Result<()> {
+        self.live = Some(crate::live::forest::Forest::new(&self.gpu, settings)?);
+        // The same pipeline again, with the hit shaders of living trees.
+        let (ser, march) = std::mem::replace(&mut self.pipe_key, (u8::MAX, 0));
+        self.pipes.clear();
+        self.set_pipeline_counting(ser, march, self.counting)?;
+        self.write_set(self.main_set, self.tlas.accel.raw, None);
+        Ok(())
+    }
+
     /// Group the plants into CLUSTER x CLUSTER m cells and write the plant records in cell order,
     /// the plants without a draw distance first. Every cell gets an AABB BLAS with one box per
     /// such plant (its world bounds): always in the TLAS, one instance per cell (custom index =
@@ -2185,7 +2224,7 @@ impl Renderer {
                     (1, true) => spv!("main_ser_prof.rgen"),
                     _ => spv!("main_ser_hint.rgen"),
                 };
-                create_rt_pipeline_with(&self.gpu, self.pipe_layout, rgen, if counting { self.prof_mask } else { 0 }, key.1)?
+                create_rt_pipeline_for(&self.gpu, self.pipe_layout, rgen, if counting { self.prof_mask } else { 0 }, key.1, self.live.is_some())?
             }
         };
         let old = std::mem::replace(&mut self.main_pipe, next);
@@ -2474,6 +2513,16 @@ impl Renderer {
         let gbuf = [img(self.tg.viewz.view), img(self.tg.motion.view), img(self.tg.nrm.view), img(self.tg.diff.view), img(self.tg.spec.view)];
         for (k, info) in gbuf.iter().enumerate() {
             writes.push(w(17 + k as u32, vk::DescriptorType::STORAGE_IMAGE).image_info(info));
+        }
+        let live_images = self.live.as_ref().map(|l| {
+            l.pictures.images.each_ref().map(|i| {
+                vk::DescriptorImageInfo::default().sampler(self.mat_sampler).image_view(i.view).image_layout(vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL)
+            })
+        });
+        let live_records = self.live.as_ref().map(|l| buf(&l.records));
+        if let (Some(images), Some(records)) = (&live_images, &live_records) {
+            writes.push(w(42, vk::DescriptorType::COMBINED_IMAGE_SAMPLER).image_info(images));
+            writes.push(w(43, vk::DescriptorType::STORAGE_BUFFER).buffer_info(records));
         }
         if let Some(bi) = &bake_imgs {
             for (k, info) in bi.iter().enumerate() {
@@ -3173,7 +3222,26 @@ impl Renderer {
             // The instance buffers are still read by the frame in flight: upload after its fence.
             self.upload_pending = true;
         }
+        // (living trees follow these, anew every frame)
+        if changed {
+            self.fixed_insts = self.insts.len();
+        } else {
+            self.insts.truncate(self.fixed_insts);
+            self.inst_data.truncate(self.fixed_insts);
+        }
         Ok(FrameStats { near_trees: self.near_count, instances: self.insts.len() })
+    }
+
+    /// Adds the trees of the living forest to what rays meet (after the last frame's fence).
+    fn place_living_trees(&mut self) -> Result<()> {
+        let Some(live) = self.live.as_mut() else { return Ok(()) };
+        live.update(&self.gpu)?;
+        self.insts.truncate(self.fixed_insts);
+        self.insts.extend_from_slice(&live.instances);
+        self.inst_data.truncate(self.fixed_insts);
+        self.inst_data.resize(self.insts.len(), InstInfo { center: [0.0, -1e9, 0.0], data: 0, flags: 0, base: [0.0; 3], hgt: 0.0 });
+        self.upload_pending = true;
+        Ok(())
     }
 
     /// The lawn's real blades around the camera (lawn.rs): one instance of the tile's mesh per
@@ -3654,6 +3722,10 @@ census: impostor plants {} in {} tiles ({} in the {} tiles touching the view): {
         // Globe mode: the instances come from the streamed scene (below).
         let mut stats = if self.globe.is_some() { FrameStats::default() } else { self.update_instances(cam, lod, g.lod_params[0])? };
         self.profile.cpu_lod += t_lod.elapsed().as_secs_f64() * 1000.0;
+        if let Some(live) = self.live.as_mut() {
+            let forward = Vec3::new(g.cam_fwd[0], g.cam_fwd[1], g.cam_fwd[2]);
+            live.prepare(&self.world, cam, forward, 2.0 * g.cam_up[3] / self.swap.extent.height as f32);
+        }
         // Globe mode: the CPU half of streaming (tile choice, worker requests, TLAS instances, mesh
         // LOD) overlaps the previous frame's GPU work; uploads follow the fence.
         let mut globe_states = std::collections::HashMap::new();
@@ -3940,6 +4012,7 @@ census: impostor plants {} in {} tiles ({} in the {} tiles touching the view): {
             scene.write_globals(&gg);
             self.upload_pending = true;
         }
+        self.place_living_trees()?;
         if self.upload_pending {
             self.apply_mesh_mask()?;
         }
@@ -3966,6 +4039,9 @@ census: impostor plants {} in {} tiles ({} in the {} tiles touching the view): {
             }
             self.record_atlas_uploads(cb);
             self.record_near_builds(cb);
+            if let Some(live) = self.live.as_mut() {
+                live.record(&self.gpu, cb);
+            }
             let state_addr = match &self.globe {
                 Some(g) => g.plant_state.addr,
                 None => self.plant_state.addr,

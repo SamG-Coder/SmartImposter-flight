@@ -76,6 +76,8 @@ pub struct Gpu {
     pub timestamp_period: f32,
     /// VK_NV_ray_tracing_invocation_reorder enabled (Shader Execution Reordering).
     pub ser: bool,
+    /// limbs of living trees are met in hardware (live/nv.rs)
+    pub round_limbs: bool,
 }
 
 unsafe extern "system" fn debug_cb(
@@ -216,6 +218,9 @@ impl Gpu {
             let mut as_f = vk::PhysicalDeviceAccelerationStructureFeaturesKHR::default().acceleration_structure(true);
             let mut rt_f = vk::PhysicalDeviceRayTracingPipelineFeaturesKHR::default().ray_tracing_pipeline(true);
             let mut ser_f = vk::PhysicalDeviceRayTracingInvocationReorderFeaturesNV::default().ray_tracing_invocation_reorder(true);
+            let has = |name: &CStr| avail_dev.iter().any(|a| a.extension_name_as_c_str().is_ok_and(|n| n == name));
+            let round_limbs = has(crate::live::nv::ROUND_LIMBS);
+            let mut limb_f = crate::live::nv::RoundLimbFeatures::on();
             let mut f2 = vk::PhysicalDeviceFeatures2::default()
                 .features(vk::PhysicalDeviceFeatures::default().shader_int64(true).shader_clip_distance(true))
                 .push_next(&mut f12)
@@ -224,6 +229,10 @@ impl Gpu {
                 .push_next(&mut rt_f);
             if ser {
                 f2 = f2.push_next(&mut ser_f);
+            }
+            let mut more_flags = vk::PhysicalDeviceMaintenance5FeaturesKHR::default().maintenance5(true);
+            if round_limbs {
+                f2 = f2.push_next(&mut limb_f).push_next(&mut more_flags);
             }
             if prof_clock {
                 f2 = f2.push_next(&mut clock_f);
@@ -243,6 +252,10 @@ impl Gpu {
             }
             if ser {
                 ext_ptrs.push(c"VK_NV_ray_tracing_invocation_reorder".as_ptr());
+            }
+            if round_limbs {
+                ext_ptrs.push(crate::live::nv::ROUND_LIMBS.as_ptr());
+                ext_ptrs.push(c"VK_KHR_maintenance5".as_ptr()); // 64 flags for pipelines
             }
             if prof_clock {
                 ext_ptrs.push(c"VK_KHR_shader_clock".as_ptr());
@@ -290,6 +303,7 @@ impl Gpu {
                 device_name,
                 timestamp_period: props.limits.timestamp_period,
                 ser,
+                round_limbs,
             })
         }
     }
